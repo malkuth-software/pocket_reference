@@ -5,14 +5,20 @@
 //   PocketReference --capture <file.png> [--size <w>x<h>] [--scale <s>]
 //                   [--page <id>] [--find <text>] [--filter <text>]
 //                   [--hover <target>] [--search <query>]
+//                   [--scheme light|dark]
 //
 // Without --pack, the pack beside the program (the bundle's Resources on
-// macOS). --capture draws the window off screen into a PNG and exits.
+// macOS). --capture draws the window off screen into a PNG and exits;
+// --scheme draws it in the light or the dark colour scheme (the system's
+// otherwise).
 #include "pocket_reference_theme.hpp"  // generated from themes/pocket_reference
 #include "reference_browser.hpp"
 #include "reference_page.hpp"
 
 #include <gui_forms/capture/offscreen_raster/offscreen_raster.hpp>
+#include <gui_forms/window/presentation/colour_scheme.hpp>
+
+#include <stxlib/optional.hpp>
 
 #include <array>
 #include <cstdint>
@@ -43,6 +49,7 @@ struct Options final {
     std::string filter;
     std::string hover;
     std::string search;
+    stxlib::Optional<gf::ColourScheme> scheme{};
     gf::Size size{1180.0, 748.0};
     double scale{1.0};
 };
@@ -86,7 +93,14 @@ Options read_options(int argc, char **argv) {
             options.hover = value;
         else if (name == "--search")
             options.search = value;
-        else if (name == "--scale")
+        else if (name == "--scheme") {
+            if (value == "light")
+                options.scheme.set(gf::ColourScheme::light);
+            else if (value == "dark")
+                options.scheme.set(gf::ColourScheme::dark);
+            else
+                throw std::runtime_error("--scheme takes light or dark.");
+        } else if (name == "--scale")
             options.scale = std::stod(value);
         else if (name == "--size") {
             const std::size_t cross = value.find('x');
@@ -111,6 +125,7 @@ int capture(gf::Window &window, const Options &options) {
     window.resize(options.size);
     gf::OffscreenCaptureOptions capture_options{};
     capture_options.scale = options.scale;
+    capture_options.colour_scheme = options.scheme;
     const std::optional<gf::WindowCapture> picture = attached.capture_window(capture_options);
     if (!picture.has_value())
         throw std::runtime_error("The capture failed.");
