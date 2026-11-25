@@ -13,7 +13,6 @@
 // otherwise).
 #include "pocket_reference_theme.hpp"  // generated from themes/pocket_reference
 #include "reference_browser.hpp"
-#include "reference_page.hpp"
 
 #include <gui_forms/capture/offscreen_raster/offscreen_raster.hpp>
 #include <gui_forms/window/presentation/colour_scheme.hpp>
@@ -147,12 +146,10 @@ int main(int argc, char **argv) {
         const Options options = read_options(argc, argv);
         pocket_reference::Book book = pocket_reference::Book::open(options.pack);
         // The application first: its theme is the windows-professional base
-        // with Pocket Reference's package, which may name the page's parts.
+        // with Pocket Reference's package, which colours HelpBook's parts.
         gf::ApplicationConfig config{};
         config.theme.base = gf::ThemeBase::windows_professional;
         config.theme.packages.push_back(pocket_reference::pocket_reference_theme());
-        const std::array<gf::ControlAnatomy, 1> controls{{pocket_reference::ReferencePage::page_anatomy()}};
-        config.theme.controls = std::span<const gf::ControlAnatomy>(controls);
         gf::ApplicationCreateResult created = gf::Application::create(std::move(config));
         for (const gf::ThemeCompileDiagnostic &finding : created.findings)
             std::cerr << "Pocket Reference theme: " << finding.code << ' ' << finding.file << ':' << finding.line

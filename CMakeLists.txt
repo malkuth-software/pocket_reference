@@ -52,7 +52,7 @@ target_link_libraries(pocket-reference-pack PRIVATE pocket_reference_coder)
 add_executable(pocket-reference-figures tools/figures_main.cpp)
 target_link_libraries(pocket-reference-figures PRIVATE GUIForms::Application)
 
-set(pocket_reference_sources src/main.cpp src/reference_document.cpp src/reference_page.cpp
+set(pocket_reference_sources src/main.cpp src/reference_document.cpp src/reference_help.cpp
                              src/reference_browser.cpp)
 if(APPLE)
   add_executable(pocket-reference MACOSX_BUNDLE ${pocket_reference_sources})
@@ -76,13 +76,12 @@ set_target_properties(pocket-reference PROPERTIES OUTPUT_NAME PocketReference)
 target_link_libraries(pocket-reference PRIVATE GUIForms::Application stxlib::algorithms pocket_reference_coder)
 
 # The forms: the window, and the two panes the browser puts in its split.
-# The page pane names the application's own control, ReferencePage.
+# The page pane's page is GUI.Forms' HelpBook.
 gui_forms_add_form(pocket-reference forms/reference_window.form CLASS ReferenceWindow NAMESPACE pocket_reference
                    DERIVED)
 gui_forms_add_form(pocket-reference forms/contents_pane.form CLASS ContentsPane NAMESPACE pocket_reference
                    DERIVED)
-gui_forms_add_form(pocket-reference forms/page_pane.form CLASS PagePane NAMESPACE pocket_reference DERIVED
-                   TYPES "reference_page,pocket_reference::ReferencePage,scrollable_control,reference_page.hpp")
+gui_forms_add_form(pocket-reference forms/page_pane.form CLASS PagePane NAMESPACE pocket_reference DERIVED)
 target_include_directories(pocket-reference PRIVATE src)
 gui_forms_add_theme(pocket-reference themes/pocket_reference FUNCTION pocket_reference_theme
                     NAMESPACE pocket_reference

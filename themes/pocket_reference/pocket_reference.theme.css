@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* Pocket Reference's look, over the windows-professional base: the
    colours, rules and gradients of Pocket Reference's design mockup. The
-   page's own parts are ReferencePage's anatomy (src/reference_page.hpp). */
+   page is GUI.Forms' HelpBook, coloured through its parts. */
 
 :root {
   color-roles: page-ink from ink-on-paper, page-muted-ink from muted-ink-on-paper, page-link from command-link-ink-on-paper, syntax-keyword from ink-on-paper, syntax-type from ink-on-paper, syntax-function from ink-on-paper, syntax-string from ink-on-paper, syntax-number from ink-on-paper, syntax-comment from muted-ink-on-paper, syntax-directive from ink-on-paper, well-line from dark-line, panel-line from ordinary-line, rule-line from ordinary-line, card-line from ordinary-line, button-line from dark-line, round-line from selection-line, round-hot-line from selection-line, round-off-line from ordinary-line, hover-line from selection-line, selected-line from selection-line, button-hot-line from selection-line, gold-line from dark-line, find-line from dark-line;
@@ -165,89 +165,77 @@ status-strip::part(face) {
   box-shadow: inset 0 1px 0 #b4b4b2;
 }
 
-/* The page: paper in a dark frame. */
-reference-page {
+/* The page: GUI.Forms' HelpBook, paper in a dark frame. */
+help-book {
   font-family: Selawik, content;
   font-size: 13px;
 }
-reference-page::part(paper) {
+help-book::part(paper) {
   background: #ffffff;
   border: 1px solid role(well-line);
   border-radius: 0;
 }
-reference-page::part(text), reference-page::part(heading), reference-page::part(code-text) {
+help-book::part(body), help-book::part(title) {
   color: role(page-ink);
 }
-reference-page::part(heading-rule) {
+help-book::part(rule) {
   background: #c9c9c7;
 }
-reference-page::part(section-rule) {
-  background: #e3e3e1;
-}
-reference-page::part(code-span) {
+help-book::part(code-span) {
   background: #f2f4f6;
   border: none;
-  border-radius: 2px;
+  border-radius: 3px;
 }
-reference-page::part(link) {
+help-book::part(link-text) {
   color: role(page-link);
 }
-reference-page::part(signature) {
+help-book::part(signature) {
   background: #f4f7fa;
   border: none;
   border-radius: 0;
 }
-reference-page::part(signature-bar) {
+help-book::part(signature-bar) {
   background: #2f6db6;
   border: none;
   border-radius: 0;
 }
-reference-page::part(code-block) {
+help-book::part(code-block) {
   background: #fbfbfa;
   border: 1px solid role(rule-line);
   border-radius: 0;
 }
-reference-page::part(keyword) { color: role(syntax-keyword); }
-reference-page::part(type) { color: role(syntax-type); }
-reference-page::part(function) { color: role(syntax-function); }
-reference-page::part(string) { color: role(syntax-string); }
-reference-page::part(number) { color: role(syntax-number); }
-reference-page::part(comment) { color: role(syntax-comment); }
-reference-page::part(directive) { color: role(syntax-directive); }
-reference-page::part(table-header) {
+help-book::part(keyword) { color: role(syntax-keyword); }
+help-book::part(type) { color: role(syntax-type); }
+help-book::part(function) { color: role(syntax-function); }
+help-book::part(string) { color: role(syntax-string); }
+help-book::part(number) { color: role(syntax-number); }
+help-book::part(comment) { color: role(syntax-comment); }
+help-book::part(directive) { color: role(syntax-directive); }
+help-book::part(table-header) {
   background: #f0f0ee;
   border: 1px solid role(rule-line);
   border-radius: 0;
 }
-reference-page::part(table-cell) {
+help-book::part(table-cell) {
   background: #ffffff;
   border: 1px solid role(rule-line);
   border-radius: 0;
 }
-reference-page::part(find-match) {
+help-book::part(find-match) {
   background: #fbeeb8;
   border: none;
   border-radius: 0;
 }
-reference-page::part(find-current) {
+help-book::part(find-match):state(current) {
   background: #f4cf5a;
   border: 1px solid role(find-line);
-  border-radius: 0;
 }
-reference-page::part(preview) {
-  background: #f7f7f5;
-  border: 1px solid role(rule-line);
-  border-radius: 0;
-}
-reference-page::part(caption), reference-page::part(purpose) {
-  color: role(page-muted-ink);
-}
-reference-page::part(card) {
+help-book::part(card) {
   background: #fcfcfb;
   border: 1px solid role(card-line);
   border-radius: 3px;
 }
-reference-page::part(card):hover {
+help-book::part(card):hover {
   background: linear-gradient(to bottom, #f0f7fe, #dfedfc);
   border-color: role(hover-line);
 }

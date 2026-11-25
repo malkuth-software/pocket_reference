@@ -9,10 +9,11 @@
 #include "contents_pane_form.hpp"     // generated from forms/contents_pane.form
 #include "page_pane_form.hpp"         // generated from forms/page_pane.form
 #include "reference_document.hpp"
-#include "reference_page.hpp"
+#include "reference_help.hpp"
 #include "reference_window_form.hpp"  // generated from forms/reference_window.form
 
 #include <gui_forms/component/component/component.hpp>
+#include <gui_forms/controls/help_book.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -22,7 +23,7 @@
 
 namespace pocket_reference {
 
-class ReferenceBrowser final : public gui_forms::Component, public ReferencePageListener {
+class ReferenceBrowser final : public gui_forms::Component {
   public:
     // Takes the book; borrows the window, which outlives the browser's use
     // of it (the run owns the window; the browser is ended after the run).
@@ -44,11 +45,15 @@ class ReferenceBrowser final : public gui_forms::Component, public ReferencePage
     // The pointer stands on the link `target` (for a capture).
     void show_hover(std::string_view target) { hover_link(target); }
 
-    void open_link(std::string_view target) override;
-    void hover_link(std::string_view target) override;
+    // A link was followed: a page id, then "#anchor" or nothing.
+    void open_link(std::string_view target);
+    // The pointer moved onto a link (its target) or off every link (empty).
+    void hover_link(std::string_view target);
 
   private:
     void on_command(const gui_forms::CommandInvocation &invocation);
+    void on_link_activated(gui_forms::HelpLinkActivation &activation);
+    void on_link_hovered(const gui_forms::HelpLinkHover &hover);
     void on_tree_selection(const gui_forms::TreeSelectionChange &change);
     void on_crumb(const std::string &id);
     void on_search(const std::string &query);
@@ -73,7 +78,9 @@ class ReferenceBrowser final : public gui_forms::Component, public ReferencePage
     ReferenceWindow &window_;
     std::shared_ptr<ContentsPane> contents_;
     std::shared_ptr<PagePane> page_pane_;
-    std::shared_ptr<ReferencePage> page_view_;
+    std::shared_ptr<gui_forms::HelpBook> page_view_;
+    // The pack's figures, as the book's images.
+    std::unique_ptr<FigureImages> figures_;
     std::vector<std::shared_ptr<gui_forms::Command>> commands_;
     std::vector<gui_forms::AcceleratorToken> accelerators_;
     std::shared_ptr<gui_forms::ImageList> tree_images_;

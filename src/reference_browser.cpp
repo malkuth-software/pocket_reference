@@ -4,6 +4,7 @@
 #include "reference_icons.hpp"
 
 #include <gui_forms/event/event/event.hpp>
+#include <gui_forms/surface_root/surface_root.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -57,7 +58,8 @@ void ReferenceBrowser::attach(std::string_view start) {
     contents_ = ContentsPane::make();
     page_pane_ = PagePane::make();
     page_view_ = (*page_pane_).page_view;
-    (*page_view_).set_listener(this);
+    gf::on((*page_view_).link_activated(), *this, &ReferenceBrowser::on_link_activated);
+    gf::on((*page_view_).link_hovered(), *this, &ReferenceBrowser::on_link_hovered);
     std::shared_ptr<gf::SplitContainer> split = window_.reference_split;
     (*(*split).first_panel()).add_child(contents_);
     (*(*split).second_panel()).add_child(page_pane_);
@@ -161,7 +163,7 @@ void ReferenceBrowser::build_status() {
 void ReferenceBrowser::load_images() {
     tree_images_ = std::make_shared<gf::ImageList>(window_, gf::Size{16.0, 16.0});
     figure_images_ = std::make_shared<gf::ImageList>(window_, gf::Size{16.0, 16.0});
-    (*page_view_).set_figures(&book_, figure_images_);
+    figures_ = std::make_unique<FigureImages>(book_, figure_images_);
     static_cast<void>((*tree_images_).add_png("root", bytes_of(icons::root_png), 2.0));
     static_cast<void>((*tree_images_).add_png("book", bytes_of(icons::book_png), 2.0));
     static_cast<void>((*tree_images_).add_png("control", bytes_of(icons::control_png), 2.0));
@@ -304,7 +306,7 @@ void ReferenceBrowser::navigate(std::string_view target, bool record) {
         if (!anchor.empty())
             static_cast<void>((*page_view_).scroll_to_anchor(anchor));
         else
-            (*page_view_).scroll_to_top();
+            static_cast<void>((*page_view_).scroll_to(gf::Point{}));
         update_commands();
         return;
     }
@@ -330,9 +332,11 @@ void ReferenceBrowser::show_page(Page page, std::string_view anchor) {
     window_.text = page.title + " - Pocket Reference";
     (*window_.reference_status).set_item_text("status.source", page.source);
     page_status_ = page.title;
-    (*page_view_).set_page(std::move(page));
-    if (!anchor.empty())
-        static_cast<void>((*page_view_).scroll_to_anchor(anchor));
+    const gf::BorrowedPointer<gf::SurfaceRoot> root = (*page_view_).attached_surface_root();
+    const double scale = root ? (*root).scale() : 1.0;
+    if (figures_ != nullptr)
+        (*page_view_).set_images((*figures_).images_of(page, scale));
+    (*page_view_).show_page(help_page_of(page, figures_.get()), anchor);
     set_status(page_status_);
     select_in_tree(current_page_);
     run_find();
@@ -403,6 +407,15 @@ void ReferenceBrowser::set_filter(std::string_view filter) {
 }
 
 void ReferenceBrowser::open_link(std::string_view target) { navigate(target, true); }
+
+void ReferenceBrowser::on_link_activated(gf::HelpLinkActivation &activation) {
+    activation.handled = true;
+    open_link(link_target(activation.target, activation.fragment));
+}
+
+void ReferenceBrowser::on_link_hovered(const gf::HelpLinkHover &hover) {
+    hover_link(hover.link.present() ? link_target(hover.target, hover.fragment) : std::string{});
+}
 
 void ReferenceBrowser::hover_link(std::string_view target) {
     if (target.empty()) {

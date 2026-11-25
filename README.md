@@ -8,8 +8,8 @@ GUI.Forms draws it, rendered from its stock specimen when the pack is built.
 
 It is built with GUI.Forms, so it is also a small example of a GUI.Forms
 program: its window and panes are forms (`forms/`), its look is a theme
-package (`themes/pocket_reference`), and the page view is a control of its
-own (`src/reference_page.cpp`).
+package (`themes/pocket_reference`), and the page view is GUI.Forms'
+HelpBook, given each page as a help page model (`src/reference_help.cpp`).
 
 ![Pocket Reference showing the Button page](docs/capture.png)
 

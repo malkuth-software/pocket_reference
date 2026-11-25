@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #pragma once
 // Pocket Reference's pages: the book of pages a pack holds, and one page
-// parsed into blocks and runs for ReferencePage to lay out. The markup is
-// written by tools/make_reference_text.py, which documents it.
+// parsed into blocks and runs, which reference_help.hpp gives HelpBook. The
+// markup is written by tools/make_reference_text.py, which documents it.
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>

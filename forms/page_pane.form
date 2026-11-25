@@ -20,5 +20,5 @@
           accessible-name="Close find" bounds="0 0 20 20"/>
     </flex-panel>
   </panel>
-  <reference-page id="page.view" accessible-name="Reference page" dock="fill"/>
+  <help-book id="page.view" accessible-name="Reference page" dock="fill"/>
 </panel>
