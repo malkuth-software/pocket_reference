@@ -167,7 +167,7 @@ status-strip::part(face) {
 
 /* The page: GUI.Forms' HelpBook, paper in a dark frame. */
 help-book {
-  font-family: Selawik, content;
+  font-family: content;
   font-size: 13px;
 }
 help-book::part(paper) {
