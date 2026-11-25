@@ -52,6 +52,9 @@ class Pages:
 
     def __init__(self) -> None:
         self.types: set[str] = set()
+        # Types without a page of their own, documented inside a library
+        # topic: the topic page and anchor a link to one goes to.
+        self.homes: dict[str, str] = {}
 
 
 PAGES = Pages()
@@ -72,8 +75,13 @@ def role_text(match: re.Match[str]) -> str:
     if parts and parts[0] == "gui_forms":
         parts = parts[1:]
     code: str = CODE_ON + clean(label) + CODE_OFF
-    if not parts or parts[0] not in PAGES.types:
+    if not parts:
         return code
+    if parts[0] not in PAGES.types:
+        home: str | None = PAGES.homes.get(parts[0])
+        if home is None:
+            return code
+        return LINK_ON + home + LINK_MID + code + LINK_OFF
     anchor: str = ("#" + parts[1]) if len(parts) > 1 else ""
     return LINK_ON + "type/" + parts[0] + anchor + LINK_MID + code + LINK_OFF
 
@@ -155,7 +163,9 @@ class Page:
         self.at = end
 
     def signature(self, kind: str, text: str, base: int) -> None:
-        name: re.Match[str] | None = re.search(r'(~?\w+)\s*(\(|$|\s*=|\s*\{)', text)
+        # "struct ApplicationConfig final": the name, not the specifier.
+        named: str = re.sub(r'\s+final\s*$', "", text.strip())
+        name: re.Match[str] | None = re.search(r'(~?\w+)\s*(\(|$|\s*=|\s*\{)', named)
         anchor: str = name.group(1) if name is not None else ""
         self.emit("sig", anchor, clean(text))
         end: int = self.block_end(self.at, base)
@@ -195,9 +205,10 @@ class Page:
             stripped: str = line.strip()
             if stripped.startswith(":header-rows:"):
                 header = True
-            elif stripped.startswith("* - "):
+            elif stripped == "* -" or stripped.startswith("* - "):
                 rows.append([stripped[4:]])
-            elif stripped.startswith("- ") and rows:
+            elif (stripped == "-" or stripped.startswith("- ")) and rows:
+                # A cell with nothing in it ("-" and spaces) stays empty.
                 rows[-1].append(stripped[2:])
             elif stripped and rows and not stripped.startswith(":"):
                 rows[-1][-1] += " " + stripped
@@ -307,6 +318,12 @@ def main() -> int:
     type_files: list[Path] = sorted(generated.glob("gui_forms.*.rst"))
     for path in type_files:
         PAGES.types.add(path.stem.split(".", 1)[1])
+    for path in sorted((root / "docs/api").glob("library.*.rst")):
+        stem_name: str = path.stem.split(".", 1)[1]
+        for declared in re.finditer(r'^\.\. cpp:(?:struct|class|union|enum|enum-class|enum-struct):: (?:\w+::)*(\w+)',
+                                    path.read_text(), re.M):
+            if declared.group(1) not in PAGES.types:
+                PAGES.homes.setdefault(declared.group(1), f"topic/{stem_name}#{declared.group(1)}")
     purposes: dict[str, str] = {e["type"]: e["purpose"] for e in registry}
 
     out: list[str] = [f"@@pack\t{version}\t{commit}", "@@tree"]
