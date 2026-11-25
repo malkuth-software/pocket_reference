@@ -4,7 +4,7 @@
    page is GUI.Forms' HelpBook, coloured through its parts. */
 
 :root {
-  color-roles: page-ink from ink-on-paper, page-muted-ink from muted-ink-on-paper, page-link from command-link-ink-on-paper, syntax-keyword from ink-on-paper, syntax-type from ink-on-paper, syntax-function from ink-on-paper, syntax-string from ink-on-paper, syntax-number from ink-on-paper, syntax-comment from muted-ink-on-paper, syntax-directive from ink-on-paper, well-line from dark-line, panel-line from ordinary-line, rule-line from ordinary-line, card-line from ordinary-line, button-line from dark-line, round-line from selection-line, round-hot-line from selection-line, round-off-line from ordinary-line, hover-line from selection-line, selected-line from selection-line, button-hot-line from selection-line, gold-line from dark-line, find-line from dark-line;
+  color-roles: page-ink from ink-on-paper, page-muted-ink from muted-ink-on-paper, page-link from command-link-ink-on-paper, syntax-keyword from ink-on-paper, syntax-type from ink-on-paper, syntax-function from ink-on-paper, syntax-string from ink-on-paper, syntax-number from ink-on-paper, syntax-comment from muted-ink-on-paper, syntax-directive from ink-on-paper, well-line from dark-line, panel-line from ordinary-line, rule-line from ordinary-line, card-line from ordinary-line, button-line from dark-line, round-line from selection-line, round-hot-line from selection-line, round-off-line from ordinary-line, hover-line from selection-line, selected-line from selection-line, button-hot-line from selection-line, gold-line from dark-line, find-line from dark-line, stock from chrome, paper from chrome-highlight, soft-paper from chrome-highlight, hover-wash from chrome, selected-wash from chrome, gold-wash from chrome, find-wash from chrome;
   page-ink: #1f1f1d on #ffffff;
   page-muted-ink: #3c3c3a on #ffffff;
   page-link: #1f4f8f on #ffffff;
@@ -28,6 +28,13 @@
   button-hot-line: #3a78c2;
   gold-line: #a0681a;
   find-line: #9a6316;
+  stock: #f5f5f3;
+  paper: #ffffff;
+  soft-paper: #fbfbfa;
+  hover-wash: #dfedfc;
+  selected-wash: #c7def7;
+  gold-wash: #ffe5a3;
+  find-wash: #fbeeb8;
 }
 
 /* The frame and the body behind the panes. */
@@ -238,4 +245,93 @@ help-book::part(card) {
 help-book::part(card):hover {
   background: linear-gradient(to bottom, #f0f7fe, #dfedfc);
   border-color: role(hover-line);
+}
+
+/* The dark scheme: the same layout, its surfaces and lines read through
+   the program's roles, which take the colours of GUI.Forms'
+   windows-professional dark floor: its stock, window, card and selection
+   colours, its ink and its amber highlight. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    page-ink: #eaeae8 on #292927;
+    page-muted-ink: #d6d6d4 on #292927;
+    page-link: #8cbcf0 on #292927;
+    syntax-keyword: #d7a6f2 on #292927;
+    syntax-type: #8cc4f5 on #292927;
+    syntax-function: #e8c37a on #292927;
+    syntax-string: #f0a37c on #292927;
+    syntax-number: #7fd3e3 on #292927;
+    syntax-comment: #a3adb5 on #292927;
+    syntax-directive: #93d19f on #292927;
+    well-line: #888886;
+    panel-line: #646462;
+    rule-line: #51514f;
+    card-line: #646462;
+    button-line: #888886;
+    round-line: #5f9be0;
+    round-hot-line: #6aa5ea;
+    round-off-line: #646462;
+    hover-line: #6aa5ea;
+    selected-line: #4f8fd6;
+    button-hot-line: #6aa5ea;
+    gold-line: #e0aa45;
+    find-line: #e0aa45;
+    stock: #30302e;
+    paper: #292927;
+    soft-paper: #373735;
+    hover-wash: #435a7a;
+    selected-wash: #264f78;
+    gold-wash: #4a3c20;
+    find-wash: #4a4330;
+  }
+  panel.frame::part(face), panel.pane::part(face), split-container::part(face),
+  split-container::part(seam), menu-strip::part(face) {
+    background: role(stock);
+  }
+  status-strip::part(face) {
+    background: role(stock);
+    box-shadow: inset 0 1px 0 role(panel-line);
+  }
+  panel.navbar::part(face), panel.pane-header::part(face), panel.find-bar::part(face) {
+    background: role(stock);
+    box-shadow: inset 0 -1px 0 role(panel-line);
+  }
+  button.nav-round::part(face), button.find-button::part(face) {
+    background: role(soft-paper);
+    box-shadow: none;
+  }
+  button.nav-round::part(face):hover, button.find-button::part(face):hover,
+  breadcrumb-trail::part(segment):hover, tree-view::part(row):hover, help-book::part(card):hover {
+    background: role(hover-wash);
+  }
+  button.nav-round:disabled::part(face) {
+    background: role(stock);
+  }
+  button.nav-tool::part(face):hover, button.find-close::part(face):hover {
+    background: role(gold-wash);
+  }
+  breadcrumb-trail::part(face), search-field::part(well), text-box::part(well), tree-view::part(face),
+  help-book::part(paper), help-book::part(table-cell) {
+    background: role(paper);
+    box-shadow: none;
+  }
+  tree-view::part(row):state(selected) {
+    background: role(selected-wash);
+  }
+  help-book::part(rule) {
+    background: role(rule-line);
+  }
+  help-book::part(code-span), help-book::part(signature), help-book::part(code-block),
+  help-book::part(table-header), help-book::part(card) {
+    background: role(soft-paper);
+  }
+  help-book::part(signature-bar) {
+    background: role(selected-line);
+  }
+  help-book::part(find-match) {
+    background: role(find-wash);
+  }
+  help-book::part(find-match):state(current) {
+    background: role(gold-wash);
+  }
 }
