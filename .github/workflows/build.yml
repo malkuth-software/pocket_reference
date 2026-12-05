@@ -14,33 +14,32 @@ on:
       version:
         type: string
         default: ''
+      windows-arm64:
+        description: add the windows-arm64 row (windows-11-arm), which continues on error until it is green
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
     strategy:
       fail-fast: false
+      # windows-arm64 (aarch64-pc-windows-msvc on windows-11-arm; owner,
+      # 2026-12-05, the windows-arm64 study D7) only when the caller asks,
+      # until it is green; it needs a GUI.Forms pin that builds the target.
       matrix:
-        include:
-          - runner: windows-2022
-            platform: windows-x64
-            shell: 'msys2 {0}'
-          - runner: macos-15
-            platform: macos-arm64
-            shell: bash
-          - runner: ubuntu-24.04
-            platform: linux-x64
-            shell: bash
-          - runner: ubuntu-24.04-arm
-            platform: linux-arm64
-            shell: bash
+        include: ${{ fromJSON(inputs.windows-arm64 && '[{"runner":"windows-2022","platform":"windows-x64","shell":"msys2 {0}"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"msys2 {0}"}]' || '[{"runner":"windows-2022","platform":"windows-x64","shell":"msys2 {0}"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
     timeout-minutes: 120
     defaults:
       run:
         shell: ${{ matrix.shell }}
     env:
       BUILD_DIR: .build/${{ matrix.platform }}
+      # The Windows target (GUI.Forms' own_runtime.py, toolkit_configure.py and
+      # toolchain file read it; tools/package.py names the download by it).
+      HARNESS_WINDOWS_ARCH: ${{ matrix.platform == 'windows-arm64' && 'arm64' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/harness-checkout
@@ -112,7 +111,8 @@ jobs:
         run: |
           py=python3; command -v python3 >/dev/null || py=python
           $py template_harness/harness/compiler_identity.py
-      # Windows builds x86_64-pc-windows-msvc on STXlib's own runtime, as
+      # Windows builds x86_64-pc-windows-msvc (windows-arm64:
+      # aarch64-pc-windows-msvc, HARNESS_WINDOWS_ARCH) on STXlib's own runtime, as
       # GUI.Forms 1.0 does (no MinGW runtime, Visual C++ tools or Windows
       # SDK): the CLANG64 package gives only clang, lld and the shell, and
       # GUI.Forms' tools/own_runtime.py builds static libc++ 22.1.8 and
@@ -124,7 +124,7 @@ jobs:
         if: runner.os == 'Windows'
         with:
           path: .ci/own-runtime
-          key: gui-own-runtime-v1-${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/stx.lock', 'gui_forms/tools/own_runtime.py', 'gui_forms/cmake/llvm22-windows-msvc.cmake', 'gui_forms/cmake/llvm22-windows-msvc-own.cmake') }}
+          key: gui-own-runtime-v1-${{ matrix.platform == 'windows-arm64' && 'arm64-' || '' }}${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/stx.lock', 'gui_forms/tools/own_runtime.py', 'gui_forms/cmake/llvm22-windows-msvc.cmake', 'gui_forms/cmake/llvm22-windows-msvc-own.cmake') }}
       - name: Build STXlib's own runtime and libc++ for the Windows target
         id: own-runtime-build
         if: runner.os == 'Windows'
