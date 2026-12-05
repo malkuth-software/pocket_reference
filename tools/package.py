@@ -36,13 +36,22 @@ def project_version() -> str:
     raise RuntimeError("CMakeLists.txt names no project version")
 
 
+def copy_tree_writable(source: Path, destination: Path) -> None:
+    """Copies a tree and gives its owner write access to every copy: an
+    installed SDK or runtime keeps its notices read-only, and the staged
+    bundle must stay removable once it is archived."""
+    shutil.copytree(source, destination)
+    for path in [destination, *destination.rglob("*")]:
+        path.chmod(path.stat().st_mode | 0o200)
+
+
 def copy_notices(toolkit: Path, destination: Path) -> None:
     notices = toolkit / "share/licenses/GUIForms"
     if not (notices / "LICENSE").is_file():
         raise RuntimeError(str(toolkit) + " is not an installed GUI.Forms SDK (no share/licenses/GUIForms/LICENSE)")
     destination.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "LICENSE", destination.parent / "LICENSE")
-    shutil.copytree(notices, destination / "GUIForms")
+    copy_tree_writable(notices, destination / "GUIForms")
 
 
 def macos_dependencies(image: Path) -> list[str]:
@@ -72,7 +81,7 @@ def package_macos(build: Path, toolkit: Path, runtime: Path, output: Path, stem:
     if not (resources / "reference.pack").is_file():
         raise RuntimeError("the bundle has no reference.pack: configure with POCKET_REFERENCE_DOCS")
     copy_notices(toolkit, resources / "licenses")
-    shutil.copytree(runtime / "share/licenses/llvm-runtimes", resources / "licenses/LLVM")
+    copy_tree_writable(runtime / "share/licenses/llvm-runtimes", resources / "licenses/LLVM")
     frameworks = app / "Contents/Frameworks"
     frameworks.mkdir(exist_ok=True)
     # The program's @rpath libraries (libc++, libc++abi, libunwind) and theirs,
