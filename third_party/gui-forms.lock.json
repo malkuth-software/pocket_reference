@@ -1,6 +1,6 @@
 {
   "pin_note": "The one place the GUI.Forms pin is written: a GUI.Forms main commit (1.0 builds Windows on STXlib's own runtime, x86_64-pc-windows-msvc).",
   "repository": "malkuth-software/gui_forms",
-  "commit": "d7e73fa5df2cf854bfe7a4ea2ca96a3a323063dc",
+  "commit": "87cf24e8805ce59d7b72684b069db74a9cab5b9f",
   "compiler": "22.1.8"
 }
