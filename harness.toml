@@ -31,7 +31,7 @@ name_prefixes = []
 # (its X11 host and CPU Skia, with gn) and the program.
 [linux_packages.application]
 packages = [
-    "cmake", "ninja-build", "ccache", "clang-23", "lld-23", "llvm-23", "generate-ninja", "pkg-config",
+    "cmake", "ninja-build", "ccache", "generate-ninja", "pkg-config",
     "libx11-dev", "libxext-dev", "libxrandr-dev", "libxcursor-dev", "libxfixes-dev", "libxi-dev",
     "libatk1.0-dev", "libatk-bridge2.0-dev",
 ]

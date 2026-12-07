@@ -84,7 +84,6 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sh template_harness/harness/install_linux_ci_packages.sh application "$RUNNER_TEMP/apt-archives"
-          sudo apt-get install -y --no-install-recommends libc++-23-dev libc++abi-23-dev libunwind-23-dev
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
       - name: Select the Linux LLVM runtime
