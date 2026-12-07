@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Pocket Reference's project file for template_harness (harness/project.py
 # reads it; harness.lock pins the harness). CI uses the harness's toolchain
-# scripts only: the Windows CLANG64 toolchain, the Linux packages and the
+# scripts only: the pinned Windows tools, the Linux packages and the
 # LLVM runtimes.
 schema = 1
 
@@ -18,11 +18,6 @@ env_prefix = "POCKET_REFERENCE"
 artifact_prefix = "pocket-reference-"
 native_workflow = ".github/workflows/build.yml"
 native_job = "build"
-
-[toolchain]
-# GUI.Forms' published Windows CLANG64 toolchain.
-repository = "malkuth-software/gui_forms"
-asset_prefix = "gui-forms-toolchain-"
 
 [tests]
 name_prefixes = []
