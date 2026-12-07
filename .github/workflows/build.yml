@@ -59,19 +59,19 @@ jobs:
         run: |
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
-      - name: Install the macOS LLVM 22 compiler
+      - name: Install the macOS LLVM 23 compiler
         if: runner.os == 'macOS'
         run: |
-          brew install ninja llvm@22 ccache
-          echo "$(brew --prefix llvm@22)/bin" >> "$GITHUB_PATH"
+          brew install ninja llvm@23 ccache
+          echo "$(brew --prefix llvm@23)/bin" >> "$GITHUB_PATH"
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
           echo "OBJCXX=clang++" >> "$GITHUB_ENV"
-          echo "GUI_FORMS_LLVM_RUNTIME=$PWD/.build/toolchain/llvm-22.1.8-macos14" >> "$GITHUB_ENV"
+          echo "GUI_FORMS_LLVM_RUNTIME=$PWD/.build/toolchain/llvm-23.1.7-macos14" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         if: runner.os == 'macOS'
         with:
-          path: .build/toolchain/llvm-22.1.8-macos14
+          path: .build/toolchain/llvm-23.1.7-macos14
           key: macos-llvm-runtime-v1-${{ hashFiles('template_harness/harness/build_macos_runtimes.py', 'template_harness/harness/macos_runtime_manifest.py') }}
       - name: Build the macOS 14 LLVM runtime
         if: runner.os == 'macOS'
@@ -84,7 +84,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sh template_harness/harness/install_linux_ci_packages.sh application "$RUNNER_TEMP/apt-archives"
-          sudo apt-get install -y --no-install-recommends libc++-22-dev libc++abi-22-dev libunwind-22-dev
+          sudo apt-get install -y --no-install-recommends libc++-23-dev libc++abi-23-dev libunwind-23-dev
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
       - name: Select the Linux LLVM runtime
@@ -115,7 +115,7 @@ jobs:
       # aarch64-pc-windows-msvc, HARNESS_WINDOWS_ARCH) on STXlib's own runtime, as
       # GUI.Forms 1.0 does (no MinGW runtime, Visual C++ tools or Windows
       # SDK): the CLANG64 package gives only clang, lld and the shell, and
-      # GUI.Forms' tools/own_runtime.py builds static libc++ 22.1.8 and
+      # GUI.Forms' tools/own_runtime.py builds static libc++ 23.1.7 and
       # STXlib's C and Windows runtime from the STXlib commit its stx pin
       # names, and sets the toolchain's three locations in the environment.
       # Cached per pin and recipe, with the same key GUI.Forms' CI uses.
@@ -124,7 +124,7 @@ jobs:
         if: runner.os == 'Windows'
         with:
           path: .ci/own-runtime
-          key: gui-own-runtime-v1-${{ matrix.platform == 'windows-arm64' && 'arm64-' || '' }}${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/stx.lock', 'gui_forms/tools/own_runtime.py', 'gui_forms/cmake/llvm22-windows-msvc.cmake', 'gui_forms/cmake/llvm22-windows-msvc-own.cmake') }}
+          key: gui-own-runtime-v1-${{ matrix.platform == 'windows-arm64' && 'arm64-' || '' }}${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/stx.lock', 'gui_forms/tools/own_runtime.py', 'gui_forms/cmake/llvm-windows-msvc.cmake', 'gui_forms/cmake/llvm-windows-msvc-own.cmake') }}
       - name: Build STXlib's own runtime and libc++ for the Windows target
         id: own-runtime-build
         if: runner.os == 'Windows'
@@ -137,8 +137,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .ccache
-          key: objects-llvm22-v1-${{ matrix.platform }}-${{ hashFiles('third_party/gui-forms.lock.json', 'CMakeLists.txt', 'src/**', 'tools/**', 'pack_coder/**') }}
-          restore-keys: objects-llvm22-v1-${{ matrix.platform }}-
+          key: objects-llvm23-v1-${{ matrix.platform }}-${{ hashFiles('third_party/gui-forms.lock.json', 'CMakeLists.txt', 'src/**', 'tools/**', 'pack_coder/**') }}
+          restore-keys: objects-llvm23-v1-${{ matrix.platform }}-
       - name: Configure the compiler cache
         run: |
           cache_dir="$PWD/.ccache"
@@ -150,7 +150,7 @@ jobs:
           echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
           CCACHE_DIR="$cache_dir" ccache --max-size=900M
       # GUI.Forms' toolchain for this host (tools/toolkit_configure.py
-      # toolchain): llvm22.cmake on macOS and Linux; on Windows the
+      # toolchain): llvm.cmake on macOS and Linux; on Windows the
       # own-runtime toolchain with the locations the step above set, and a
       # link map beside every image for the evidence step below.
       - name: Configure
@@ -158,7 +158,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             toolchain="$(python gui_forms/tools/toolkit_configure.py toolchain)"
           else
-            toolchain="-DCMAKE_TOOLCHAIN_FILE=$PWD/gui_forms/cmake/llvm22.cmake"
+            toolchain="-DCMAKE_TOOLCHAIN_FILE=$PWD/gui_forms/cmake/llvm.cmake"
           fi
           cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
