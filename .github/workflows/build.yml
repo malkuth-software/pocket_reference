@@ -24,7 +24,7 @@ jobs:
         include:
           - runner: windows-2022
             platform: windows-x64
-            shell: 'msys2 {0}'
+            shell: bash
           - runner: macos-15
             platform: macos-arm64
             shell: bash
@@ -49,12 +49,12 @@ jobs:
         if: runner.os == 'Windows'
         with:
           python-version: '3.14'
-      - name: Restore GUI.Forms' Windows toolchain
+      # The Windows tools the harness pins (harness/windows_toolchain.json: LLVM
+      # 22.1.8's, CMake's, Ninja's and ccache's own release archives), checked by
+      # sha256 and put on PATH; the steps run on the runner's Git Bash.
+      - name: Restore the pinned Windows tools
         if: runner.os == 'Windows'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python template_harness/harness/windows_toolchain.py restore
+        uses: ./template_harness/.github/actions/windows-tools
       - name: Select the Windows compiler
         if: runner.os == 'Windows'
         run: |
@@ -114,7 +114,7 @@ jobs:
           $py template_harness/harness/compiler_identity.py
       # Windows builds x86_64-pc-windows-msvc on STXlib's own runtime, as
       # GUI.Forms 1.0 does (no MinGW runtime, Visual C++ tools or Windows
-      # SDK): the CLANG64 package gives only clang, lld and the shell, and
+      # SDK): the pinned LLVM archive gives only the compiler (clang, lld), and
       # GUI.Forms' tools/own_runtime.py builds static libc++ 22.1.8 and
       # STXlib's C and Windows runtime from the STXlib commit its stx pin
       # names, and sets the toolchain's three locations in the environment.
@@ -141,10 +141,12 @@ jobs:
           restore-keys: objects-llvm22-v1-${{ matrix.platform }}-
       - name: Configure the compiler cache
         run: |
-          cache_dir="$PWD/.ccache"
-          if command -v cygpath >/dev/null; then cache_dir="$(cygpath -m "$cache_dir")"; fi
           cache_base="$PWD"
-          if command -v cygpath >/dev/null; then cache_base="$(cygpath -m "$cache_base")"; fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            # As Windows programs read it (D:/a/x), not as Git Bash spells it (/d/a/x).
+            cache_base="$(pwd -W)"
+          fi
+          cache_dir="$cache_base/.ccache"
           echo "CCACHE_DIR=$cache_dir" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$cache_base" >> "$GITHUB_ENV"
           echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
