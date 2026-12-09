@@ -14,33 +14,32 @@ on:
       version:
         type: string
         default: ''
+      windows-arm64:
+        description: add the windows-arm64 row (windows-11-arm), which continues on error until it is green
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
     strategy:
       fail-fast: false
+      # windows-arm64 (aarch64-pc-windows-msvc on windows-11-arm; owner,
+      # 2026-12-05, the windows-arm64 study D7) only when the caller asks,
+      # until it is green; it needs a GUI.Forms pin that builds the target.
       matrix:
-        include:
-          - runner: windows-2022
-            platform: windows-x64
-            shell: bash
-          - runner: macos-15
-            platform: macos-arm64
-            shell: bash
-          - runner: ubuntu-24.04
-            platform: linux-x64
-            shell: bash
-          - runner: ubuntu-24.04-arm
-            platform: linux-arm64
-            shell: bash
+        include: ${{ fromJSON(inputs.windows-arm64 && '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"bash"}]' || '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
     timeout-minutes: 120
     defaults:
       run:
         shell: ${{ matrix.shell }}
     env:
       BUILD_DIR: .build/${{ matrix.platform }}
+      # The Windows target (GUI.Forms' own_runtime.py, toolkit_configure.py and
+      # toolchain file read it; tools/package.py names the download by it).
+      HARNESS_WINDOWS_ARCH: ${{ matrix.platform == 'windows-arm64' && 'arm64' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/harness-checkout
@@ -50,7 +49,7 @@ jobs:
         with:
           python-version: '3.14'
       # The Windows tools the harness pins (harness/windows_toolchain.json: LLVM
-      # 22.1.8's, CMake's, Ninja's and ccache's own release archives), checked by
+      # 23.1.7's, CMake's, Ninja's and ccache's own release archives), checked by
       # sha256 and put on PATH; the steps run on the runner's Git Bash.
       - name: Restore the pinned Windows tools
         if: runner.os == 'Windows'
@@ -60,19 +59,41 @@ jobs:
         run: |
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
-      - name: Install the macOS LLVM 22 compiler
+      # Our own LLVM package (harness/pinned_toolchain.py: llvm-23.1.7-gf1-macos-arm64 from
+      # malkuth-software/toolchain-cache, pinned by SHA-256 in harness/toolchain.lock),
+      # from actions/cache keyed on its SHA-256: fetched only on a miss.
+      - name: Key the pinned toolchain cache
+        id: pinned-toolchain-key
+        if: runner.os == 'macOS'
+        run: python3 "template_harness/harness/pinned_toolchain.py" cache-key --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: pinned-toolchain
+        if: steps.pinned-toolchain-key.outputs.key != ''
+        with:
+          path: ${{ steps.pinned-toolchain-key.outputs.path }}
+          key: ${{ steps.pinned-toolchain-key.outputs.key }}
+      - name: Install the macOS LLVM 23 compiler
         if: runner.os == 'macOS'
         run: |
-          brew install ninja llvm@22 ccache
-          echo "$(brew --prefix llvm@22)/bin" >> "$GITHUB_PATH"
+          brew install ninja ccache zstd
+          prefix=$(python3 "template_harness/harness/pinned_toolchain.py" path --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain")
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          # Upstream clang finds no SDK by itself (Homebrew's had a config file for it);
+          # CMake builds that name one (llvm.cmake: the newest 15.x) override this.
+          echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
           echo "OBJCXX=clang++" >> "$GITHUB_ENV"
-          echo "GUI_FORMS_LLVM_RUNTIME=$PWD/.build/toolchain/llvm-22.1.8-macos14" >> "$GITHUB_ENV"
+          echo "GUI_FORMS_LLVM_RUNTIME=$PWD/.build/toolchain/llvm-23.1.7-macos14" >> "$GITHUB_ENV"
+      - uses: actions/cache/save@v4
+        if: steps.pinned-toolchain-key.outputs.key != '' && steps.pinned-toolchain.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.pinned-toolchain-key.outputs.path }}
+          key: ${{ steps.pinned-toolchain-key.outputs.key }}
       - uses: actions/cache@v4
         if: runner.os == 'macOS'
         with:
-          path: .build/toolchain/llvm-22.1.8-macos14
+          path: .build/toolchain/llvm-23.1.7-macos14
           key: macos-llvm-runtime-v1-${{ hashFiles('template_harness/harness/build_macos_runtimes.py', 'template_harness/harness/macos_runtime_manifest.py') }}
       - name: Build the macOS 14 LLVM runtime
         if: runner.os == 'macOS'
@@ -81,13 +102,33 @@ jobs:
             python3 template_harness/harness/build_macos_runtimes.py --work "$RUNNER_TEMP/llvm-runtimes" --prefix "$GUI_FORMS_LLVM_RUNTIME" --jobs 4
           fi
           python3 template_harness/harness/macos_runtime_manifest.py "$GUI_FORMS_LLVM_RUNTIME"
+      # The pinned LLVM (harness/linux_llvm.py), trimmed to what builds read, from
+      # actions/cache keyed on the archive's sha256 and the trim recipe: a job
+      # downloads the 1.2 GB archive only on a miss, and install reuses a hit
+      # only when its tree digest checks.
+      - name: Key the pinned LLVM cache
+        id: linux-llvm-key
+        if: runner.os == 'Linux'
+        run: |
+          echo "HARNESS_TOOLCHAIN_CACHE=$RUNNER_TEMP/linux-llvm" >> "$GITHUB_ENV"
+          python3 template_harness/harness/linux_llvm.py cache-key --cache "$RUNNER_TEMP/linux-llvm" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: linux-llvm
+        if: runner.os == 'Linux'
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
       - name: Install the Linux compiler and desktop libraries
         if: runner.os == 'Linux'
         run: |
           sh template_harness/harness/install_linux_ci_packages.sh application "$RUNNER_TEMP/apt-archives"
-          sudo apt-get install -y --no-install-recommends libc++-22-dev libc++abi-22-dev libunwind-22-dev
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
+      - uses: actions/cache/save@v4
+        if: (runner.os == 'Linux') && steps.linux-llvm-key.outputs.key != '' && steps.linux-llvm.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
       - name: Select the Linux LLVM runtime
         id: linux-runtime
         if: runner.os == 'Linux'
@@ -112,10 +153,11 @@ jobs:
         run: |
           py=python3; command -v python3 >/dev/null || py=python
           $py template_harness/harness/compiler_identity.py
-      # Windows builds x86_64-pc-windows-msvc on STXlib's own runtime, as
+      # Windows builds x86_64-pc-windows-msvc (windows-arm64:
+      # aarch64-pc-windows-msvc, HARNESS_WINDOWS_ARCH) on STXlib's own runtime, as
       # GUI.Forms 1.0 does (no MinGW runtime, Visual C++ tools or Windows
       # SDK): the pinned LLVM archive gives only the compiler (clang, lld), and
-      # GUI.Forms' tools/own_runtime.py builds static libc++ 22.1.8 and
+      # GUI.Forms' tools/own_runtime.py builds static libc++ 23.1.7 and
       # STXlib's C and Windows runtime from the STXlib commit its stx pin
       # names, and sets the toolchain's three locations in the environment.
       # Cached per pin and recipe, with the same key GUI.Forms' CI uses.
@@ -124,7 +166,7 @@ jobs:
         if: runner.os == 'Windows'
         with:
           path: .ci/own-runtime
-          key: gui-own-runtime-v1-${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/stx.lock', 'gui_forms/tools/own_runtime.py', 'gui_forms/cmake/llvm22-windows-msvc.cmake', 'gui_forms/cmake/llvm22-windows-msvc-own.cmake') }}
+          key: gui-own-runtime-v1-${{ matrix.platform == 'windows-arm64' && 'arm64-' || '' }}${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/stx.lock', 'gui_forms/tools/own_runtime.py', 'gui_forms/cmake/llvm-windows-msvc.cmake', 'gui_forms/cmake/llvm-windows-msvc-own.cmake') }}
       - name: Build STXlib's own runtime and libc++ for the Windows target
         id: own-runtime-build
         if: runner.os == 'Windows'
@@ -137,8 +179,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .ccache
-          key: objects-llvm22-v1-${{ matrix.platform }}-${{ hashFiles('third_party/gui-forms.lock.json', 'CMakeLists.txt', 'src/**', 'tools/**', 'pack_coder/**') }}
-          restore-keys: objects-llvm22-v1-${{ matrix.platform }}-
+          key: objects-llvm23-v1-${{ matrix.platform }}-${{ hashFiles('third_party/gui-forms.lock.json', 'CMakeLists.txt', 'src/**', 'tools/**', 'pack_coder/**') }}
+          restore-keys: objects-llvm23-v1-${{ matrix.platform }}-
       - name: Configure the compiler cache
         run: |
           cache_base="$PWD"
@@ -152,7 +194,7 @@ jobs:
           echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
           CCACHE_DIR="$cache_dir" ccache --max-size=900M
       # GUI.Forms' toolchain for this host (tools/toolkit_configure.py
-      # toolchain): llvm22.cmake on macOS and Linux; on Windows the
+      # toolchain): llvm.cmake on macOS and Linux; on Windows the
       # own-runtime toolchain with the locations the step above set, and a
       # link map beside every image for the evidence step below.
       - name: Configure
@@ -160,7 +202,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             toolchain="$(python gui_forms/tools/toolkit_configure.py toolchain)"
           else
-            toolchain="-DCMAKE_TOOLCHAIN_FILE=$PWD/gui_forms/cmake/llvm22.cmake"
+            toolchain="-DCMAKE_TOOLCHAIN_FILE=$PWD/gui_forms/cmake/llvm.cmake"
           fi
           cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \

@@ -14,6 +14,7 @@ Linux: the program (its LLVM runtime linked statically) and its pack, as a
 (share/licenses/GUIForms) in licenses/, and on macOS the LLVM runtime's.
 """
 import argparse
+import os
 import platform
 import shutil
 import subprocess
@@ -36,18 +37,42 @@ def project_version() -> str:
     raise RuntimeError("CMakeLists.txt names no project version")
 
 
+def copy_tree_writable(source: Path, destination: Path) -> None:
+    """Copies a tree and gives its owner write access to every copy: an
+    installed SDK or runtime keeps its notices read-only, and the staged
+    bundle must stay removable once it is archived."""
+    shutil.copytree(source, destination)
+    for path in [destination, *destination.rglob("*")]:
+        path.chmod(path.stat().st_mode | 0o200)
+
+
 def copy_notices(toolkit: Path, destination: Path) -> None:
     notices = toolkit / "share/licenses/GUIForms"
     if not (notices / "LICENSE").is_file():
         raise RuntimeError(str(toolkit) + " is not an installed GUI.Forms SDK (no share/licenses/GUIForms/LICENSE)")
     destination.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "LICENSE", destination.parent / "LICENSE")
-    shutil.copytree(notices, destination / "GUIForms")
+    copy_tree_writable(notices, destination / "GUIForms")
 
 
 def macos_dependencies(image: Path) -> list[str]:
     lines = run(["otool", "-L", str(image)]).splitlines()[1:]
     return [line.strip().split(" (")[0] for line in lines]
+
+
+def macos_rpaths(image: Path) -> list[str]:
+    """The LC_RPATH entries of a Mach-O image, in order."""
+    lines = run(["otool", "-l", str(image)]).splitlines()
+    rpaths: list[str] = []
+    for index, line in enumerate(lines):
+        if line.strip() != "cmd LC_RPATH":
+            continue
+        for following in lines[index + 1:index + 4]:
+            words = following.split()
+            if len(words) >= 2 and words[0] == "path":
+                rpaths.append(words[1])
+                break
+    return rpaths
 
 
 def package_macos(build: Path, toolkit: Path, runtime: Path, output: Path, stem: str) -> Path:
@@ -57,7 +82,7 @@ def package_macos(build: Path, toolkit: Path, runtime: Path, output: Path, stem:
     if not (resources / "reference.pack").is_file():
         raise RuntimeError("the bundle has no reference.pack: configure with POCKET_REFERENCE_DOCS")
     copy_notices(toolkit, resources / "licenses")
-    shutil.copytree(runtime / "share/licenses/llvm-runtimes", resources / "licenses/LLVM")
+    copy_tree_writable(runtime / "share/licenses/llvm-runtimes", resources / "licenses/LLVM")
     frameworks = app / "Contents/Frameworks"
     frameworks.mkdir(exist_ok=True)
     # The program's @rpath libraries (libc++, libc++abi, libunwind) and theirs,
@@ -83,6 +108,14 @@ def package_macos(build: Path, toolkit: Path, runtime: Path, output: Path, stem:
             run(["install_name_tool", "-id", "@rpath/" + name, str(target)])
             seen.add(name)
             pending.append(target)
+    # The build links with an rpath into the build machine's runtime (its
+    # toolchain's lib); a shipped bundle keeps only rpaths relative to
+    # itself, so it finds the libraries above in Frameworks and names no
+    # build-machine path.
+    program = app / "Contents/MacOS/PocketReference"
+    for rpath in macos_rpaths(program):
+        if not rpath.startswith("@"):
+            run(["install_name_tool", "-delete_rpath", rpath, str(program)])
     for library in frameworks.iterdir():
         run(["codesign", "--force", "--sign", "-", str(library)])
     run(["codesign", "--force", "--deep", "--sign", "-", str(app)])
@@ -123,6 +156,18 @@ def package_linux(build: Path, toolkit: Path, output: Path, stem: str) -> Path:
     return archive
 
 
+def host_architecture(system: str, machine: str, environ) -> str:
+    """The architecture the download is named by. On Windows the target CI names comes first
+    (HARNESS_WINDOWS_ARCH: x64 or arm64): an x64 Python under emulation on an arm64 host reports
+    AMD64. Then the machine."""
+    if system in ("win32", "cygwin", "msys"):
+        named = environ.get("HARNESS_WINDOWS_ARCH", "").strip().lower()
+        if named in ("x64", "arm64"):
+            return named
+    machine = machine.lower()
+    return {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(machine, machine)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", type=Path, required=True)
@@ -132,8 +177,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
     version = args.version or project_version()
-    machine = platform.machine().lower()
-    architecture = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(machine, machine)
+    architecture = host_architecture(sys.platform, platform.machine(), os.environ)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     build = args.build.resolve()
