@@ -7,8 +7,11 @@
 //                   [--hover <target>] [--search <query>]
 //
 // Without --pack, the pack beside the program (the bundle's Resources on
-// macOS). --capture draws the window off screen into a PNG and exits.
+// macOS). --page map opens the world map. --capture draws the window off
+// screen into a PNG and exits.
 #include "pocket_reference_theme.hpp"  // generated from themes/pocket_reference
+#include "map/fan_out.hpp"
+#include "map/map_view.hpp"
 #include "reference_browser.hpp"
 #include "reference_page.hpp"
 
@@ -136,7 +139,9 @@ int main(int argc, char **argv) {
         gf::ApplicationConfig config{};
         config.theme.base = gf::ThemeBase::windows_professional;
         config.theme.packages.push_back(pocket_reference::pocket_reference_theme());
-        const std::array<gf::ControlAnatomy, 1> controls{{pocket_reference::ReferencePage::page_anatomy()}};
+        const std::array<gf::ControlAnatomy, 3> controls{{pocket_reference::ReferencePage::page_anatomy(),
+                                                          pocket_reference::map::MapView::map_anatomy(),
+                                                          pocket_reference::map::FanOut::fan_anatomy()}};
         config.theme.controls = std::span<const gf::ControlAnatomy>(controls);
         gf::ApplicationCreateResult created = gf::Application::create(std::move(config));
         for (const gf::ThemeCompileDiagnostic &finding : created.findings)

@@ -7,6 +7,8 @@
 // browser keeps the history, follows links, filters the contents, searches
 // the pack and runs find in page.
 #include "contents_pane_form.hpp"     // generated from forms/contents_pane.form
+#include "map/map_view.hpp"
+#include "map_pane_form.hpp"          // generated from forms/map_pane.form
 #include "page_pane_form.hpp"         // generated from forms/page_pane.form
 #include "reference_document.hpp"
 #include "reference_page.hpp"
@@ -22,7 +24,9 @@
 
 namespace pocket_reference {
 
-class ReferenceBrowser final : public gui_forms::Component, public ReferencePageListener {
+class ReferenceBrowser final : public gui_forms::Component,
+                               public ReferencePageListener,
+                               private map::MapViewListener {
   public:
     // Takes the book; borrows the window, which outlives the browser's use
     // of it (the run owns the window; the browser is ended after the run).
@@ -33,8 +37,9 @@ class ReferenceBrowser final : public gui_forms::Component, public ReferencePage
     // Builds the panes, menus, images and connections; then shows `start`.
     void attach(std::string_view start);
 
-    // Opens a target: a page id, then "#anchor" or nothing, or
-    // "search:<query>". `record` adds it to the history.
+    // Opens a target: a page id, then "#anchor" or nothing,
+    // "search:<query>", or "map" (the world map). `record` adds it to the
+    // history.
     void navigate(std::string_view target, bool record);
     void go_back();
     void go_forward();
@@ -68,12 +73,20 @@ class ReferenceBrowser final : public gui_forms::Component, public ReferencePage
     void run_find();
     void update_commands();
     void set_status(std::string_view text);
+    // The map in place of the page, and back.
+    void show_map();
+    void hide_map();
+    // MapViewListener
+    void map_status(std::string_view text) override;
+    void map_capital_chosen(std::size_t capital) override;
 
     Book book_;
     ReferenceWindow &window_;
     std::shared_ptr<ContentsPane> contents_;
     std::shared_ptr<PagePane> page_pane_;
     std::shared_ptr<ReferencePage> page_view_;
+    std::shared_ptr<MapPane> map_pane_;
+    std::shared_ptr<map::MapView> map_view_;
     std::vector<std::shared_ptr<gui_forms::Command>> commands_;
     std::vector<gui_forms::AcceleratorToken> accelerators_;
     std::shared_ptr<gui_forms::ImageList> tree_images_;

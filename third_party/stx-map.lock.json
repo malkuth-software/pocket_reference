@@ -1,0 +1,6 @@
+{
+  "pin_note": "The stx commit Pocket Reference takes stx_map (the map page's world map decoder and its built-in map) from; the commit GUI.Forms' stx.lock names at the GUI.Forms pin the map page needs.",
+  "repository": "malkuth-software/stx",
+  "commit": "f9002c31e5ee48d108fceb023aee108b946301b3",
+  "subdirectory": "stx_map"
+}

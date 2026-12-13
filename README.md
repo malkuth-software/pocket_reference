@@ -20,6 +20,21 @@ own (`src/reference_page.cpp`).
 
 ![Pocket Reference showing the Button page](docs/capture.png)
 
+## The map page
+
+**View > World Map** (or `--page map`) shows the world's capitals on a map:
+each region its own mark, nearby capitals joined into numbered discs that
+split as the map zooms in, and a click on a mark opens a fan of cards, one
+per capital, turned on a dial. Drag or scroll to pan, use the wheel or a
+pinch to zoom; a touch screen pans, pinches and flings. The map is
+`stx_map`'s built-in Natural Earth map, drawn by two controls of the
+program's own, `MapView` and `FanOut` (`src/map/`): the map's lines are cut
+into tiles of shared paths once, every pan, zoom or data change lays the
+view out once, and painting replays that layout. The map page needs
+GUI.Forms with touch actions (`Control::set_touch_action`) and stx_map,
+pinned in `third_party/stx-map.lock.json`; `-DPOCKET_REFERENCE_TESTS=ON`
+(the default) builds its tests, which `ctest` runs.
+
 ## Download
 
 Builds for macOS, Windows and Linux are attached to each
