@@ -20,6 +20,10 @@ on:
         default: false
 permissions:
   contents: read
+# Runners: a Linux x64 job runs on the self-hosted NUC (the label in the org
+# variable LINUX_X64_RUNNER) for a same-repository event, and on GitHub's
+# ubuntu-24.04 for a fork's pull request or while the variable is unset.
+# The CI freeze (org variable CI_FREEZE=1) skips the jobs that never run on the NUC.
 jobs:
   build:
     strategy:
@@ -27,9 +31,16 @@ jobs:
       # windows-arm64 (aarch64-pc-windows-msvc on windows-11-arm; owner,
       # 2026-12-05, the windows-arm64 study D7) only when the caller asks,
       # until it is green; it needs a GUI.Forms pin that builds the target.
+      # The CI freeze (org variable CI_FREEZE=1) keeps the Linux x64 row only,
+      # the one that runs on the self-hosted NUC (runs-on below); a packaging
+      # build (release.yml) keeps every row, so a release is never partial.
       matrix:
-        include: ${{ fromJSON(inputs.windows-arm64 && '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"bash"}]' || '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
-    runs-on: ${{ matrix.runner }}
+        include: >-
+          ${{ fromJSON(vars.CI_FREEZE == '1' && !inputs.package
+          && '[{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"}]'
+          || inputs.windows-arm64 && '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"bash"}]'
+          || '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
+    runs-on: ${{ matrix.runner == 'ubuntu-24.04' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || matrix.runner }}
     continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
     timeout-minutes: 120
     defaults:
