@@ -57,10 +57,6 @@ set(pocket_reference_sources src/main.cpp src/reference_document.cpp src/referen
 if(APPLE)
   add_executable(pocket-reference MACOSX_BUNDLE ${pocket_reference_sources})
   set_target_properties(pocket-reference PROPERTIES
-    MACOSX_BUNDLE_GUI_IDENTIFIER com.malkuthsoft.pocketreference
-    MACOSX_BUNDLE_BUNDLE_NAME "Pocket Reference"
-    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
     BUILD_RPATH "@executable_path/../Frameworks"
     INSTALL_RPATH "@executable_path/../Frameworks"
     BUILD_WITH_INSTALL_RPATH TRUE)
@@ -73,6 +69,15 @@ else()
   endif()
 endif()
 set_target_properties(pocket-reference PROPERTIES OUTPUT_NAME PocketReference)
+# Pocket Reference's identity (GUI.Forms application identity) from the one
+# icon file: on Windows the ICON, VERSIONINFO and manifest resources, on
+# macOS the .icns and the Info.plist keys, on Linux the .desktop file and
+# icon sizes, and the icon every window shows. Registers
+# pocket-reference_application_identity.
+gui_forms_application_identity(pocket-reference
+  NAME "Pocket Reference" ID com.malkuthsoft.pocketreference VERSION ${PROJECT_VERSION}
+  VENDOR "Malkuth Software" ICON assets/app-icon.svg
+  DESCRIPTION "GUI.Forms API reference" CATEGORIES "Development;Documentation;")
 target_link_libraries(pocket-reference PRIVATE GUIForms::Application stxlib::algorithms pocket_reference_coder)
 # All the program's C++ allocations come from STXlib's allocator, as in
 # GUI.Forms' own programs; a sanitizer build keeps the toolchain's operator new.
