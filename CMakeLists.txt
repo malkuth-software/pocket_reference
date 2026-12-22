@@ -39,6 +39,31 @@ if(NOT TARGET stxlib::algorithms)
 endif()
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
+# stx_map, the map page's decoder and built-in world map: a local stx
+# checkout (POCKET_REFERENCE_STX_SOURCE_DIR), an installed package, or the
+# pinned commit (third_party/stx-map.lock.json) fetched at configure time.
+# It has no dependencies.
+set(POCKET_REFERENCE_STX_SOURCE_DIR "" CACHE PATH "A local stx checkout to take stx_map from")
+if(NOT TARGET stx_map::stx_map)
+  if(POCKET_REFERENCE_STX_SOURCE_DIR)
+    add_subdirectory("${POCKET_REFERENCE_STX_SOURCE_DIR}/stx_map" stx_map EXCLUDE_FROM_ALL)
+  else()
+    find_package(stx_map 0.1 CONFIG QUIET)
+    if(NOT stx_map_FOUND)
+      file(READ "${CMAKE_CURRENT_SOURCE_DIR}/third_party/stx-map.lock.json" pocket_reference_stx_lock)
+      string(JSON pocket_reference_stx_repository GET "${pocket_reference_stx_lock}" repository)
+      string(JSON pocket_reference_stx_commit GET "${pocket_reference_stx_lock}" commit)
+      string(JSON pocket_reference_stx_subdirectory GET "${pocket_reference_stx_lock}" subdirectory)
+      include(FetchContent)
+      FetchContent_Declare(pocket_reference_stx
+        GIT_REPOSITORY "https://github.com/${pocket_reference_stx_repository}.git"
+        GIT_TAG "${pocket_reference_stx_commit}"
+        SOURCE_SUBDIR "${pocket_reference_stx_subdirectory}")
+      FetchContent_MakeAvailable(pocket_reference_stx)
+    endif()
+  endif()
+endif()
+
 set(POCKET_REFERENCE_DOCS "${pocket_reference_default_docs}" CACHE PATH
     "The GUI.Forms checkout whose docs/api the pack is made from (the toolkit source by default)")
 
@@ -51,6 +76,15 @@ target_link_libraries(pocket-reference-pack PRIVATE pocket_reference_coder)
 # Renders the stock specimen of each control a page shows a figure of.
 add_executable(pocket-reference-figures tools/figures_main.cpp)
 target_link_libraries(pocket-reference-figures PRIVATE GUIForms::Application)
+
+# The map page (src/map/): the model, the tiles and the two controls, as a
+# library the program and the map tests link.
+add_library(pocket_reference_map STATIC src/map/capitals.cpp src/map/world_map.cpp src/map/map_tiles.cpp
+            src/map/clusters.cpp src/map/fan_geometry.cpp src/map/map_camera.cpp src/map/fan_out.cpp
+            src/map/map_view.cpp)
+target_compile_features(pocket_reference_map PUBLIC cxx_std_20)
+target_include_directories(pocket_reference_map PUBLIC src)
+target_link_libraries(pocket_reference_map PUBLIC GUIForms::Application stx_map::stx_map)
 
 set(pocket_reference_sources src/main.cpp src/reference_document.cpp src/reference_page.cpp
                              src/reference_browser.cpp)
@@ -78,23 +112,43 @@ gui_forms_application_identity(pocket-reference
   NAME "Pocket Reference" ID com.malkuthsoft.pocketreference VERSION ${PROJECT_VERSION}
   VENDOR "Malkuth Software" ICON assets/app-icon.svg
   DESCRIPTION "GUI.Forms API reference" CATEGORIES "Development;Documentation;")
-target_link_libraries(pocket-reference PRIVATE GUIForms::Application stxlib::algorithms pocket_reference_coder)
+target_link_libraries(pocket-reference PRIVATE GUIForms::Application stxlib::algorithms pocket_reference_coder
+                      pocket_reference_map)
 # All the program's C++ allocations come from STXlib's allocator, as in
 # GUI.Forms' own programs; a sanitizer build keeps the toolchain's operator new.
 gui_forms_use_library_allocator(pocket-reference)
 
-# The forms: the window, and the two panes the browser puts in its split.
-# The page pane names the application's own control, ReferencePage.
+# The forms: the window, and the panes the browser puts in its split. The
+# page pane names the application's own control, ReferencePage; the map
+# pane names MapView.
 gui_forms_add_form(pocket-reference forms/reference_window.form CLASS ReferenceWindow NAMESPACE pocket_reference
                    DERIVED)
 gui_forms_add_form(pocket-reference forms/contents_pane.form CLASS ContentsPane NAMESPACE pocket_reference
                    DERIVED)
 gui_forms_add_form(pocket-reference forms/page_pane.form CLASS PagePane NAMESPACE pocket_reference DERIVED
                    TYPES "reference_page,pocket_reference::ReferencePage,scrollable_control,reference_page.hpp")
+gui_forms_add_form(pocket-reference forms/map_pane.form CLASS MapPane NAMESPACE pocket_reference DERIVED
+                   TYPES "map_view,pocket_reference::map::MapView,panel,map/map_view.hpp")
 target_include_directories(pocket-reference PRIVATE src)
 gui_forms_add_theme(pocket-reference themes/pocket_reference FUNCTION pocket_reference_theme
                     NAMESPACE pocket_reference
-                    FORMS forms/reference_window.form forms/contents_pane.form forms/page_pane.form)
+                    FORMS forms/reference_window.form forms/contents_pane.form forms/page_pane.form
+                          forms/map_pane.form)
+
+# The map page's tests (tests/): the model without a window, and the view
+# in a window off screen.
+option(POCKET_REFERENCE_TESTS "Build the map page's tests" ON)
+if(POCKET_REFERENCE_TESTS)
+  enable_testing()
+  add_executable(pocket-reference-map-model-tests tests/map_model_tests.cpp)
+  target_link_libraries(pocket-reference-map-model-tests PRIVATE pocket_reference_map)
+  gui_forms_use_library_allocator(pocket-reference-map-model-tests)
+  add_test(NAME pocket_reference_map_model COMMAND pocket-reference-map-model-tests)
+  add_executable(pocket-reference-map-view-tests tests/map_view_tests.cpp)
+  target_link_libraries(pocket-reference-map-view-tests PRIVATE pocket_reference_map)
+  gui_forms_use_library_allocator(pocket-reference-map-view-tests)
+  add_test(NAME pocket_reference_map_view COMMAND pocket-reference-map-view-tests)
+endif()
 
 # The pack: the page text from the docs, the figures it names, then the
 # coded pack, copied into the bundle's Resources (beside the program

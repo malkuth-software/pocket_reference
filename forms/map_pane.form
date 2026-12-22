@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- The map pane: the world map with the capitals, in place of the page. -->
+<panel xmlns="urn:gui-forms:form:1" id="map" classes="pane" dock="fill">
+  <map-view id="map.view" accessible-name="World map" dock="fill"/>
+</panel>

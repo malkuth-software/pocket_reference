@@ -251,3 +251,26 @@ reference-page::part(card):hover {
   background: linear-gradient(to bottom, #f0f7fe, #dfedfc);
   border-color: role(hover-line);
 }
+
+/* The map page (src/map/): the sea the map lies on, and the fan-out's
+   cards. The cartography's own colours are the program's (MapPalette). */
+map-view::part(ocean) {
+  background: #d9e5ec;
+  border: 1px solid role(well-line);
+  border-radius: 0;
+}
+fan-out::part(card) {
+  background: #ffffff;
+  border: 1px solid role(card-line);
+  border-radius: 8px;
+}
+fan-out::part(card):hover {
+  background: linear-gradient(to bottom, #f0f7fe, #dfedfc);
+  border-color: role(hover-line);
+}
+fan-out::part(card-title) {
+  color: role(page-ink);
+}
+fan-out::part(card-text) {
+  color: role(page-muted-ink);
+}

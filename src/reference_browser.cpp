@@ -35,6 +35,10 @@ bool contains_folded(std::string_view text, std::string_view needle) {
 }
 
 constexpr std::string_view search_prefix = "search:";
+constexpr std::string_view map_target = "map";
+constexpr std::string_view map_title = "World Map";
+constexpr std::string_view map_hint = "Capitals of the world. Drag or scroll to pan, use the wheel or pinch to zoom, "
+                                      "click a mark to see its capitals.";
 
 } // namespace
 
@@ -61,6 +65,11 @@ void ReferenceBrowser::attach(std::string_view start) {
     std::shared_ptr<gf::SplitContainer> split = window_.reference_split;
     (*(*split).first_panel()).add_child(contents_);
     (*(*split).second_panel()).add_child(page_pane_);
+    map_pane_ = MapPane::make();
+    map_view_ = (*map_pane_).map_view;
+    (*map_view_).set_listener(this);
+    (*map_pane_).visible = false;
+    (*(*split).second_panel()).add_child(map_pane_);
     (*split).fixed_panel = gf::SplitFixedPanel::first;
     (*split).splitter_distance = 290.0;
     (*split).splitter_width = 5.0;
@@ -92,6 +101,7 @@ void ReferenceBrowser::build_menus() {
     std::shared_ptr<gf::Command> search = command("search", "&Search", "Ctrl+E");
     std::shared_ptr<gf::Command> about = command("about", "&About Pocket Reference", "");
     std::shared_ptr<gf::Command> contents = command("contents", "&Contents", "");
+    std::shared_ptr<gf::Command> world_map = command("map", "World &Map", "");
     bind_key(*back, gf::PhysicalKey::left, gf::Modifier::alt);
     bind_key(*forward, gf::PhysicalKey::right, gf::Modifier::alt);
     bind_key(*home, gf::PhysicalKey::home, gf::Modifier::alt);
@@ -121,6 +131,7 @@ void ReferenceBrowser::build_menus() {
     view.stable_id = "menu.view";
     view.text = "&View";
     view.items.push_back(gf::MenuItemSpec{"contents", gf::MenuItemKind::command, contents, "&Contents Pane"});
+    view.items.push_back(gf::MenuItemSpec{"map", gf::MenuItemKind::command, world_map, "World &Map"});
     menus.push_back(std::move(view));
     gf::MenuStripItemSpec go{};
     go.stable_id = "menu.go";
@@ -300,6 +311,11 @@ void ReferenceBrowser::navigate(std::string_view target, bool record) {
             history_.push_back(std::string(target));
         position_ = history_.size() - 1U;
     }
+    if (page_id == map_target) {
+        show_map();
+        update_commands();
+        return;
+    }
     if (page_id == current_page_ && !page_id.empty()) {
         if (!anchor.empty())
             static_cast<void>((*page_view_).scroll_to_anchor(anchor));
@@ -316,6 +332,7 @@ void ReferenceBrowser::navigate(std::string_view target, bool record) {
 }
 
 void ReferenceBrowser::show_page(Page page, std::string_view anchor) {
+    hide_map();
     current_page_ = page.id;
     // Segment ids are stable IDs, which page ids are not: a segment is
     // named by its place, and crumb_targets_ holds the page it opens.
@@ -365,6 +382,54 @@ void ReferenceBrowser::update_commands() {
 
 void ReferenceBrowser::set_status(std::string_view text) {
     (*window_.reference_status).set_item_text("status.text", std::string(text));
+}
+
+void ReferenceBrowser::show_map() {
+    if (current_page_ == map_target)
+        return;
+    current_page_ = std::string(map_target);
+    std::vector<gf::BreadcrumbSegment> segments;
+    crumb_targets_.clear();
+    segments.push_back(gf::BreadcrumbSegment{"crumb.0", "GUI.Forms " + book_.version(), "GUI.Forms " + book_.version(),
+                                             true});
+    crumb_targets_.push_back("home");
+    segments.push_back(gf::BreadcrumbSegment{"crumb.1", std::string(map_title), std::string(map_title), true});
+    crumb_targets_.push_back(std::string(map_target));
+    (*window_.reference_address).set_segments(std::move(segments));
+    window_.text = std::string(map_title) + " - Pocket Reference";
+    (*window_.reference_status).set_item_text("status.source", "stx_map: Natural Earth");
+    (*(*page_pane_).page_find_bar).visible = false;
+    (*page_view_).clear_find();
+    (*page_pane_).visible = false;
+    (*map_pane_).visible = true;
+    page_status_ = std::string(map_hint);
+    set_status(page_status_);
+    window_.request_focus(map_view_);
+}
+
+void ReferenceBrowser::hide_map() {
+    if (!(*map_pane_).visible.read())
+        return;
+    (*map_view_).fan().close();
+    (*map_pane_).visible = false;
+    (*page_pane_).visible = true;
+}
+
+void ReferenceBrowser::map_status(std::string_view text) {
+    if (current_page_ != map_target)
+        return;
+    set_status(text.empty() ? std::string_view(page_status_) : text);
+}
+
+void ReferenceBrowser::map_capital_chosen(std::size_t capital) {
+    const std::span<const map::Capital> table = map::capitals();
+    if (capital >= table.size())
+        return;
+    std::string shown(table[capital].name);
+    shown.append(" is the capital of ");
+    shown.append(table[capital].country);
+    shown.append(".");
+    set_status(shown);
 }
 
 void ReferenceBrowser::show_find(std::string_view query) {
@@ -419,6 +484,12 @@ void ReferenceBrowser::hover_link(std::string_view target) {
 
 void ReferenceBrowser::on_command(const gf::CommandInvocation &invocation) {
     const std::string &id = invocation.command_id;
+    // On the map, find has no page to search; Escape closes the fan.
+    if (current_page_ == map_target && id.starts_with("find")) {
+        if (id == "find-close")
+            (*map_view_).fan().close();
+        return;
+    }
     if (id == "back")
         go_back();
     else if (id == "forward")
@@ -427,6 +498,8 @@ void ReferenceBrowser::on_command(const gf::CommandInvocation &invocation) {
         navigate("home", true);
     else if (id == "find")
         show_find("");
+    else if (id == "map")
+        navigate(map_target, true);
     else if (id == "contents")
         (*window_.reference_split).set_first_collapsed(!(*window_.reference_split).first_collapsed());
     else if (id == "find-close")
