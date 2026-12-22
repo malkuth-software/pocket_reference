@@ -18,21 +18,21 @@
           style="align-items: center; column-gap: 4px">
         <button id="reference.back" classes="nav-round"
             accessible-name="Back" tool-tip-text="Back (Alt+Left)"
-            bounds="0 0 28 28"/>
+            item-style="width: 28px; height: 28px"/>
         <button id="reference.forward" classes="nav-round"
             accessible-name="Forward" tool-tip-text="Forward (Alt+Right)"
-            bounds="0 0 28 28"/>
+            item-style="width: 28px; height: 28px"/>
         <breadcrumb-trail id="reference.address"
             accessible-name="Address"
-            bounds="0 0 400 24" item-style="flex-grow: 1"/>
+            item-style="width: 400px; height: 24px; flex-grow: 1"/>
         <button id="reference.home" classes="nav-tool" text="Home"
-            tool-tip-text="Home (Alt+Home)" bounds="0 0 68 26"/>
+            tool-tip-text="Home (Alt+Home)" item-style="width: 68px; height: 26px"/>
         <button id="reference.find" classes="nav-tool" text="Find"
-            tool-tip-text="Find in page (Ctrl+F)" bounds="0 0 60 26"/>
+            tool-tip-text="Find in page (Ctrl+F)" item-style="width: 60px; height: 26px"/>
         <search-field id="reference.search"
             placeholder-text="Search the reference"
             accessible-name="Search the reference"
-            bounds="0 0 230 24"/>
+            item-style="width: 230px; height: 24px"/>
       </flex-panel>
     </panel>
     <status-strip id="reference.status" dock="bottom"/>

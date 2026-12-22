@@ -88,8 +88,12 @@ struct PlacedIcon final {
 
 class MapView final : public gui_forms::Control, private FanOutListener {
 public:
+    static constexpr bool initialize_tree_after_construction = true;
     explicit MapView(gui_forms::StableId id);
     ~MapView() override;
+    // Makes the fan-out layer: add_child needs a shared owner, so it is made
+    // after construction (make_control).
+    void initialize_control_tree();
     MapView(const MapView &) = delete;
     MapView &operator=(const MapView &) = delete;
 

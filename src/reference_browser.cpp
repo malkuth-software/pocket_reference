@@ -47,7 +47,7 @@ ReferenceBrowser::ReferenceBrowser(Book book, ReferenceWindow &window) : book_(s
 std::shared_ptr<gf::Command> ReferenceBrowser::command(std::string id, std::string label, std::string shortcut) {
     std::shared_ptr<gf::Command> made = std::make_shared<gf::Command>(std::move(id), std::move(label));
     if (!shortcut.empty())
-        (*made).set_shortcut(std::move(shortcut));
+        (*made).set_declared_shortcut(std::move(shortcut));
     gf::on((*made).invoked(), *this, &ReferenceBrowser::on_command);
     commands_.push_back(made);
     return made;

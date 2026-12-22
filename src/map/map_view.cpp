@@ -103,13 +103,16 @@ MapView::MapView(gf::StableId id) : gf::Control(std::move(id)) {
     focusable = true;
     capitals_ = capitals();
     rebuild_places();
+    order_.reserve(256U);
+    placed_.reserve(512U);
+}
+
+void MapView::initialize_control_tree() {
     fan_ = gf::make_control<FanOut>(gf::StableId(std::string(stable_id().value()) + ".fan"));
     (*fan_).dock = gf::DockStyle::fill;
     (*fan_).set_listener(this);
     (*fan_).set_palette(palette_);
     add_child(fan_);
-    order_.reserve(256U);
-    placed_.reserve(512U);
 }
 
 MapView::~MapView() {
@@ -506,7 +509,7 @@ void MapView::set_hover(std::optional<PlacedIcon> placed) {
     if (key == hovered_)
         return;
     hovered_ = key;
-    cursor = key.has_value() ? gf::CursorKind::hand : gf::CursorKind::arrow;
+    cursor = stxlib::Optional<gf::CursorKind>::of(key.has_value() ? gf::CursorKind::hand : gf::CursorKind::arrow);
     text_.clear();
     if (key.has_value())
         describe(entries[(*placed).entry].summary, text_);

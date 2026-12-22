@@ -6,18 +6,17 @@
       bounds="0 0 600 30" padding="3 6">
     <flex-panel id="page.find-row" dock="fill"
         style="align-items: center; column-gap: 6px">
-      <label id="page.find-label" text="Find:" bounds="0 0 32 22"/>
+      <label id="page.find-label" text="Find:" item-style="width: 32px; height: 22px"/>
       <text-box id="page.find-text" placeholder-text="Find in page"
-          accessible-name="Find in page" bounds="0 0 220 22"/>
+          accessible-name="Find in page" item-style="width: 220px; height: 22px"/>
       <button id="page.find-previous" classes="find-button" text="Previous"
-          bounds="0 0 72 22"/>
+          item-style="width: 72px; height: 22px"/>
       <button id="page.find-next" classes="find-button" text="Next"
-          bounds="0 0 56 22"/>
-      <check-box id="page.match-case" text="Match case" bounds="0 0 96 22"/>
-      <label id="page.find-count" classes="find-count" bounds="0 0 120 22"
-          item-style="flex-grow: 1"/>
+          item-style="width: 56px; height: 22px"/>
+      <check-box id="page.match-case" text="Match case" item-style="width: 96px; height: 22px"/>
+      <label id="page.find-count" classes="find-count" item-style="width: 120px; height: 22px; flex-grow: 1"/>
       <button id="page.find-close" classes="find-close" text="&#x00D7;"
-          accessible-name="Close find" bounds="0 0 20 20"/>
+          accessible-name="Close find" item-style="width: 20px; height: 20px"/>
     </flex-panel>
   </panel>
   <reference-page id="page.view" accessible-name="Reference page" dock="fill"/>
