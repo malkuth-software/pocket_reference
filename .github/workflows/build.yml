@@ -24,6 +24,10 @@ permissions:
 # variable LINUX_X64_RUNNER) for a same-repository event, and on GitHub's
 # ubuntu-24.04 for a fork's pull request or while the variable is unset.
 # The CI freeze (org variable CI_FREEZE=1) skips the jobs that never run on the NUC.
+# macos-arm64 is built there too (its row names ubuntu-24.04, so it takes the
+# same route; owner ruling, 2026-12-23: the build host builds every macOS target,
+# GitHub's Macs only run what it built), and the macos job checks and packages
+# it on macos-15.
 jobs:
   build:
     strategy:
@@ -38,8 +42,8 @@ jobs:
         include: >-
           ${{ fromJSON(vars.CI_FREEZE == '1' && !inputs.package
           && '[{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"}]'
-          || inputs.windows-arm64 && '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"bash"}]'
-          || '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
+          || inputs.windows-arm64 && '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"bash"}]'
+          || '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
     runs-on: ${{ matrix.runner == 'ubuntu-24.04' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || matrix.runner }}
     continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
     timeout-minutes: 120
@@ -70,49 +74,6 @@ jobs:
         run: |
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
-      # Our own LLVM package (harness/pinned_toolchain.py: llvm-23.1.7-gf1-macos-arm64 from
-      # malkuth-software/toolchain-cache, pinned by SHA-256 in harness/toolchain.lock),
-      # from actions/cache keyed on its SHA-256: fetched only on a miss.
-      - name: Key the pinned toolchain cache
-        id: pinned-toolchain-key
-        if: runner.os == 'macOS'
-        run: python3 "template_harness/harness/pinned_toolchain.py" cache-key --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
-        id: pinned-toolchain
-        if: steps.pinned-toolchain-key.outputs.key != ''
-        with:
-          path: ${{ steps.pinned-toolchain-key.outputs.path }}
-          key: ${{ steps.pinned-toolchain-key.outputs.key }}
-      - name: Install the macOS LLVM 23 compiler
-        if: runner.os == 'macOS'
-        run: |
-          brew install ninja ccache zstd
-          prefix=$(python3 "template_harness/harness/pinned_toolchain.py" path --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain")
-          echo "$prefix/bin" >> "$GITHUB_PATH"
-          # Upstream clang finds no SDK by itself (Homebrew's had a config file for it);
-          # CMake builds that name one (llvm.cmake: the newest 15.x) override this.
-          echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
-          echo "CC=clang" >> "$GITHUB_ENV"
-          echo "CXX=clang++" >> "$GITHUB_ENV"
-          echo "OBJCXX=clang++" >> "$GITHUB_ENV"
-          echo "GUI_FORMS_LLVM_RUNTIME=$PWD/.build/toolchain/llvm-23.1.7-macos14" >> "$GITHUB_ENV"
-      - uses: actions/cache/save@v4
-        if: steps.pinned-toolchain-key.outputs.key != '' && steps.pinned-toolchain.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
-        with:
-          path: ${{ steps.pinned-toolchain-key.outputs.path }}
-          key: ${{ steps.pinned-toolchain-key.outputs.key }}
-      - uses: actions/cache@v4
-        if: runner.os == 'macOS'
-        with:
-          path: .build/toolchain/llvm-23.1.7-macos14
-          key: macos-llvm-runtime-v1-${{ hashFiles('template_harness/harness/build_macos_runtimes.py', 'template_harness/harness/macos_runtime_manifest.py') }}
-      - name: Build the macOS 14 LLVM runtime
-        if: runner.os == 'macOS'
-        run: |
-          if [ ! -f "$GUI_FORMS_LLVM_RUNTIME/runtime-manifest.json" ]; then
-            python3 template_harness/harness/build_macos_runtimes.py --work "$RUNNER_TEMP/llvm-runtimes" --prefix "$GUI_FORMS_LLVM_RUNTIME" --jobs 4
-          fi
-          python3 template_harness/harness/macos_runtime_manifest.py "$GUI_FORMS_LLVM_RUNTIME"
       # The pinned LLVM (harness/linux_llvm.py), trimmed to what builds read, from
       # actions/cache keyed on the archive's sha256 and the trim recipe: a job
       # downloads the 1.2 GB archive only on a miss, and install reuses a hit
@@ -187,6 +148,13 @@ jobs:
         with:
           path: .ci/own-runtime
           key: ${{ steps.own-runtime.outputs.cache-primary-key }}
+      # macOS on the Linux build host: the Linux x64 build-time tools (built
+      # with the Linux runtime above), STXlib at the commit stx pins, the gf1
+      # ld64.lld for linux-x64 (it fails while unpublished: nothing links with a
+      # stock ld64.lld) and STXlib's declaration-built runtimes.
+      - name: Prepare the macOS cross build
+        if: matrix.platform == 'macos-arm64'
+        uses: ./gui_forms/.github/actions/macos-cross
       - uses: actions/cache@v4
         with:
           path: .ccache
@@ -210,16 +178,22 @@ jobs:
       # link map beside every image for the evidence step below.
       - name: Configure
         run: |
+          root="$PWD"
           if [ "$RUNNER_OS" = Windows ]; then
             toolchain="$(python gui_forms/tools/toolkit_configure.py toolchain)"
+          elif [ -n "${GUI_FORMS_MACOS_TARGET:-}" ]; then
+            # STXlib's cmake/macos-from-linux.cmake, through the fixed root (the
+            # workspace on both machines), so the tree's paths hold on the Mac.
+            toolchain="$(python3 gui_forms/tools/toolkit_configure.py toolchain) -DGUI_FORMS_HOST_TOOLS_DIR=$GUI_FORMS_HOST_TOOLS_DIR"
+            root=/tmp/macos-nuc/src
           else
             toolchain="-DCMAKE_TOOLCHAIN_FILE=$PWD/gui_forms/cmake/llvm.cmake"
           fi
-          cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          cmake -S "$root" -B "$root/$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
             $toolchain \
-            -DPOCKET_REFERENCE_TOOLKIT_SOURCE_DIR="$PWD/gui_forms"
+            -DPOCKET_REFERENCE_TOOLKIT_SOURCE_DIR="$root/gui_forms"
       - name: Build Pocket Reference and its pack
         run: cmake --build "$BUILD_DIR" --target pocket-reference --parallel 4
       # The build read only the own runtime: its #include search list, every
@@ -234,6 +208,7 @@ jobs:
       # exits with status 70 at startup when its operator new is not STXlib's
       # allocator (gui_forms tools/check_allocator_startup.py).
       - name: Check that Pocket Reference's library allocator is live at startup
+        if: matrix.platform != 'macos-arm64'
         run: |
           py=python3; command -v python3 >/dev/null || py=python
           program=$(find "$BUILD_DIR" -maxdepth 4 -type f \( -name 'PocketReference' -o -name 'PocketReference.exe' \) | head -1)
@@ -248,23 +223,82 @@ jobs:
         if: always()
         run: ccache --show-stats
       - name: Install GUI.Forms into an SDK prefix for its notices
-        if: inputs.package
+        if: inputs.package || matrix.platform == 'macos-arm64'
         run: |
           cmake --build "$BUILD_DIR" --target toolkit/all --parallel 4
           cmake --install "$BUILD_DIR"/toolkit --prefix "$RUNNER_TEMP/gui-forms-sdk"
+      # What the Mac checks and packages: the tree, the installed SDK and the
+      # runtime's notices and manifest, without objects or archives.
+      - name: Pack the macOS build for the Mac
+        if: matrix.platform == 'macos-arm64'
+        run: |
+          rm -rf .build/gui-forms-sdk && cp -R "$RUNNER_TEMP/gui-forms-sdk" .build/gui-forms-sdk
+          python3 gui_forms/tools/macos_cross.py pack --out .ci/macos-build.tar "$BUILD_DIR" \
+            .build/gui-forms-sdk .build/toolchain/llvm-23.1.7-macos14 gui_forms/tools/check_allocator_startup.py
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'macos-arm64'
+        with:
+          name: macos-build
+          path: .ci/macos-build.tar
+          compression-level: 1
+          retention-days: 3
+          if-no-files-found: error
       - name: Package
-        if: inputs.package
+        if: inputs.package && matrix.platform != 'macos-arm64'
         run: |
           py=python3; command -v python3 >/dev/null || py=python
           version="${{ inputs.version }}"
           $py tools/package.py --build "$BUILD_DIR" --toolkit "$RUNNER_TEMP/gui-forms-sdk" \
             ${GUI_FORMS_LLVM_RUNTIME:+--runtime "$GUI_FORMS_LLVM_RUNTIME"} ${version:+--version "$version"}
       - uses: actions/upload-artifact@v4
-        if: inputs.package
+        if: inputs.package && matrix.platform != 'macos-arm64'
         with:
           name: pocket-reference-${{ matrix.platform }}
           path: |
             dist/*.zip
             dist/*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+  # The Mac runs and packages what the build host built (owner ruling,
+  # 2026-12-23): the allocator startup check, then tools/package.py (the
+  # bundle, ad hoc signing, the zip). CC and CXX are /usr/bin/false: nothing is
+  # compiled here. Skipped under the CI freeze, which keeps no macOS row.
+  macos:
+    needs: build
+    if: vars.CI_FREEZE != '1' || inputs.package
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      BUILD_DIR: .build/macos-arm64
+      CC: /usr/bin/false
+      CXX: /usr/bin/false
+      OBJCXX: /usr/bin/false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-build
+          path: .ci
+      - name: Unpack the build host's tree at the fixed root
+        run: |
+          tar -xf .ci/macos-build.tar
+          mkdir -p /tmp/macos-nuc
+          ln -sfn "$PWD" /tmp/macos-nuc/src
+      - name: Check that Pocket Reference's library allocator is live at startup
+        run: |
+          program=$(find "$BUILD_DIR" -maxdepth 4 -type f -name 'PocketReference' | head -1)
+          test -n "$program" || { echo "no PocketReference program under $BUILD_DIR"; exit 1; }
+          python3 -B gui_forms/tools/check_allocator_startup.py "$program"
+      - name: Package
+        if: inputs.package
+        run: |
+          version="${{ inputs.version }}"
+          python3 tools/package.py --build "$BUILD_DIR" --toolkit .build/gui-forms-sdk \
+            --runtime .build/toolchain/llvm-23.1.7-macos14 ${version:+--version "$version"}
+      - uses: actions/upload-artifact@v4
+        if: inputs.package
+        with:
+          name: pocket-reference-macos-arm64
+          path: dist/*.zip
           compression-level: 0
           if-no-files-found: error
