@@ -1,0 +1,41 @@
+# gf's sources (tools/gf). Copy to ~/.config/gf/sources.toml (or point
+# GF_CONFIG at a copy) and replace the <placeholders>. Paths take ~ and $VARS.
+
+[index]
+# Generated and private: never inside a repository.
+cache = "~/.cache/gf"
+# Who writes notes from this machine: owner or agent (GF_BY overrides it).
+by = "agent"
+# Plural suffixes read as one word with their stem (HelpIndex's per-book list).
+plurals = ["s", "es"]
+
+[docs]
+# Documentation pages (.md, .rst), read at the checked-out tree.
+paths = ["~/<checkouts>/gui_forms/docs"]
+
+[desk]
+paths = ["<desk folder>"]
+include = ["README.md", "DECISIONS*.md", "*ROADMAP*.md", "roadmap/*.md", "queue/*.md", "handoffs/*.md"]
+
+[memory]
+# Claude's memory folder for the project (MEMORY.md is its index, not a record).
+paths = ["~/.claude/projects/<project>/memory"]
+
+[talk]
+# Conversation transcripts: only the user's and the assistant's own words are
+# indexed, never tool input or output. The index is local and private.
+paths = ["~/.claude/projects/<project>/*.jsonl"]
+
+[code]
+# Git checkouts; their tracked files matching include are read in place.
+checkouts = ["~/<checkouts>/gui_forms"]
+include = ["*.hpp", "*.h", "*.cpp", "*.mm", "*.py", "CMakeLists.txt", "*.cmake"]
+
+[notes]
+# Append-only JSON lines, in a private repository (commit them there yourself).
+log = "<private notes repository>/gf/notes.jsonl"
+archive = "<private notes repository>/gf/archive.jsonl"
+
+[roadmap]
+# Page ids roadmap lists, in order.
+pages = ["D/<roadmap page>", "H/<roadmap file>"]
