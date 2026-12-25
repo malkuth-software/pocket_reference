@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# SPDX-License-Identifier: MIT
 """The download's architecture name (tools/package.py host_architecture).
 
 Run: python3 -B tools/test_package.py
