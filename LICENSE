@@ -19,3 +19,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+pack_coder/ is not under this licence. It is copied from Pocket Library and keeps
+Pocket Library's licence, the PolyForm Noncommercial License 1.0.0, given in
+pack_coder/LICENSE and named in each of its files' SPDX headers.

@@ -61,4 +61,5 @@ and holds the documentation the reference is made from.
 ## Licence
 
 MIT; see [`LICENSE`](LICENSE). The pack coder in
-`pack_coder/` is copied from Pocket Library.
+`pack_coder/` is copied from Pocket Library and keeps its licence, the
+PolyForm Noncommercial License 1.0.0 ([`pack_coder/LICENSE`](pack_coder/LICENSE)).
