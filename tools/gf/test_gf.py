@@ -221,6 +221,34 @@ class SearchTests(GfTestCase):
         for word in ("toolinputword", "tooloutputword", "metareminderword"):
             self.assertIn("no record holds", self.run_gf(f"search {word}"))
 
+    def test_forked_sessions_give_one_result_per_message(self):
+        # Two forks carry copies of the parent's history (same role, moment and text) and
+        # one message of their own each; one fork says the parent's words again, later.
+        parent = (self.fixture.root / "talk/abcdef1234.jsonl").read_text()
+        for name, own in (("fork0001aa", "the first fork talks of a quince"),
+                          ("fork0002bb", "the second fork talks of a quince")):
+            write(self.fixture.root / f"talk/{name}.jsonl", parent + json.dumps(
+                {"type": "user", "turnOrigin": "human", "timestamp": "2026-12-05T10:00:00Z",
+                 "message": {"role": "user", "content": own}}) + "\n")
+        with (self.fixture.root / "talk/fork0002bb.jsonl").open("a") as handle:
+            handle.write(json.dumps({"type": "user", "turnOrigin": "human", "timestamp": "2026-12-06T09:00:00Z",
+                                     "message": {"role": "user",
+                                                 "content": "the owner asks about the zebracrossing"}}) + "\n")
+        answer = self.run_gf("search zebracrossing")
+        found = self.ids(answer)
+        # The owner's question and the agent's answer once each, plus the later repeat: a
+        # different moment is a different message (the control).
+        self.assertEqual(len(found), 3, answer)
+        self.assertEqual(len(set(found)), 3, answer)
+        self.assertIn("in abcdef12, fork0001, +1", answer)
+        self.assertEqual(answer.count("in abcdef12, fork0001, +1"), 2, answer)
+        # Each fork's own message is its own result.
+        self.assertEqual(len(self.ids(self.run_gf("search quince fork"))), 2)
+        # retrieve lists one record per message too.
+        listed = self.run_gf("retrieve talk by:owner")
+        heads = [line for line in listed.splitlines() if re.match(r"T/\S+ the owner asks about the zebra", line)]
+        self.assertEqual(len(heads), 2, listed)
+
     def test_the_index_is_rebuilt_when_a_source_changes(self):
         self.assertIn("no record holds", self.run_gf("search marmalade"))
         page = self.fixture.root / "docs/user/the-window-loop.md"

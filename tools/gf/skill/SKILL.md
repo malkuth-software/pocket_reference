@@ -44,7 +44,8 @@ Read files directly when you already know the file and need its current text.
 Line one is the id, the title, the kind and the match. The match % is how well
 the text matches the query against the best hit; it says nothing of whether the
 record is true or current. Then the content, then where it came from, what it
-holds for, its tags and its mark.
+holds for, its tags and its mark. A message that forked sessions carry in
+copies is one result; its last line names the sessions (`in <session>, <session>, +5`).
 
 ## Three tiers and the only two moves
 

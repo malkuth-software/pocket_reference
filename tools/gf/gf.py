@@ -351,6 +351,10 @@ class Gf:
             parts.append("derived from " + doc["promoted"])
         if doc["mark"]:
             parts.append(doc["mark"])
+        sessions = [session for session in doc.get("sessions") or [] if session]
+        if len(sessions) > 1:
+            shown = sorted(sessions)
+            parts.append("in " + ", ".join(shown[:2]) + (f", +{len(shown) - 2}" if len(shown) > 2 else ""))
         return " · ".join(parts)
 
     # ---- ids ----------------------------------------------------------------------
@@ -427,7 +431,8 @@ class Gf:
             query.filters.setdefault("in", []).extend(tiers)
         where, arguments = gf_search.filter_sql(query.filters)
         limit = 2000 if full else 60 if more else 20
-        rows = self.index.select(where, arguments, order="day, n", limit=limit + 1)
+        # Forked sessions repeat their parent's messages: fetched generously, then one per message.
+        rows = gf_search.collapse(self.index.select(where, arguments, order="day, n", limit=4 * limit + 1))
         if not rows:
             return "no record matches " + " ".join(t.raw for t in words)
         shown = rows[:limit]
