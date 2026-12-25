@@ -34,7 +34,7 @@ FILTERS = ("in", "by", "from", "to", "tag", "scope", "kind")
 ANSWER_LIMIT = 24_000       # characters of an answer before `more`
 MORE_LIMIT = 60_000
 NOTE_ID = re.compile(r"[NA]\d+")
-RECORD_ID = re.compile(r"(?:[NA]\d+|[DHMTC]/\S+)")
+RECORD_ID = re.compile(r"(?:[NA]\d+|[DHRMTC]/\S+)")
 LINE_LIMIT = 32 * 1024
 
 
@@ -195,6 +195,7 @@ class Gf:
             "demote": lambda w, m, f: self.notes([Token("word", "demote", "demote", 0, 0), *w], m, f),
             "edit": lambda w, m, f: self.edit(w, line), "csv": lambda w, m, f: self.csv(w, line),
             "explain": lambda w, m, f: explain(w), "help": lambda w, m, f: explain(w), "index": self.index_status,
+            "enroll": self.enroll, "enrol": self.enroll,
         }.get(verb)
         if handler is None:
             raise CommandError(f"unknown command {verb!r}; {EXPLAIN_SHORT}")
@@ -373,7 +374,7 @@ class Gf:
         archived = re.fullmatch(r"N(\d+)", rid)
         if archived and (state.notes.get(int(archived.group(1))) or gf_notes.Note(0, "")).archived:
             return self.index.by_rid(f"A{archived.group(1)}"), f"{rid} was demoted to the archive as A{archived.group(1)}"
-        match = re.fullmatch(r"([DH])/([^#]+)(?:#(.+))?", rid)
+        match = re.fullmatch(r"([DHR])/([^#]+)(?:#(.+))?", rid)
         if match:
             prefix, page, anchor = match.groups()
             patterns = [f"{prefix}/{page}#{anchor}", f"{prefix}/%/{page}#{anchor}"] if anchor else \
@@ -389,7 +390,7 @@ class Gf:
         if match and "/" in match.group(2):
             prefix, page, anchor = match.groups()
             rows = self.index.select("tier = ? AND (path LIKE ? OR path LIKE ?)",
-                                     ["docs" if prefix == "D" else "desk", f"%/{page}.md", f"%/{page}.rst"],
+                                     [{"D": "docs", "H": "desk", "R": "reports"}[prefix], f"%/{page}.md", f"%/{page}.rst"],
                                      order="source, line")
             if anchor:
                 rows = [row for row in rows if row["rid"].endswith("#" + anchor)]
@@ -664,13 +665,56 @@ class Gf:
             return self.retrieve([Token("word", "notes", "notes", 0, 0), *rest], more, full)
         raise CommandError(f"notes {action}? notes add | mark | upgrades | promote | demote")
 
+    # ---- reports ------------------------------------------------------------------
+    def enroll(self, words: list[Token], more: bool, full: bool) -> str:
+        """enroll <path> [tags] [from <session or role>]: a Markdown report
+        becomes a source, read in place and indexed by section (R/<stem>#<section>)."""
+        usage = "enroll <path to a .md report> [tags] [from <session or role>]"
+        if not words or words[0].kind not in ("word", "quoted"):
+            raise CommandError(usage)
+        tags, source, current = [], [], None
+        for token in words[1:]:
+            if token.kind == "tag":
+                tags.append(token.value)
+            elif token.kind == "list":
+                tags.extend(item.strip("[]") for item in token.value)
+            elif token.kind == "word" and token.value == "from" and current is None:
+                current = source
+            elif current is not None:
+                current.append(text_of(token) if token.kind != "word" else token.value)
+            else:
+                raise CommandError(f"{token.raw}? {usage}")
+        if current is not None and not source:
+            raise CommandError(f"from names who wrote it (a session id or a role); {usage}")
+        given = text_of(words[0]) if words[0].kind == "quoted" else words[0].value
+        path = Path(os.path.expandvars(os.path.expanduser(given))).absolute()
+        if not path.is_file():
+            raise CommandError(f"no file at {path}: give the report's own path, as written (enroll "
+                               f"~/<folder>/STUDY-<topic>.md); it is read where it is, never copied")
+        if path.suffix.lower() not in (".md", ".markdown"):
+            raise CommandError(f"{path} is not Markdown: enroll takes a .md report; write the report as Markdown "
+                               f"and enroll that file")
+        if self.config.reports_log is None:
+            raise CommandError("the enrolment list lives beside the notes: set [notes] log (or reports) in "
+                               f"{self.config.path}")
+        before = gf_notes.enroll(self.config.reports_log, path, tags, " ".join(source), self.config.by)
+        self.index.refresh()
+        rows = self.index.select("tier='reports' AND path=?", [str(path)], order="line", limit=5000)
+        if not rows:
+            return f"enrolled {path}, but it holds no section gf can index (empty, or over the size limit)"
+        name = rows[0]["rid"].split("#", 1)[0]
+        detail = " · ".join(part for part in (" ".join(f"[{t}]" for t in sorted(set(tags))),
+                                               "from " + " ".join(source) if source else "") if part)
+        return (f"{'updated' if before else 'enrolled'} {name}: {len(rows)} section{'s' if len(rows) != 1 else ''} "
+                f"from {path}" + (f" · {detail}" if detail else ""))
+
     def _demote(self, store: gf_notes.Store, item: str) -> str:
         if re.fullmatch(r"N\d+", item):
             note = store.demote_note(item)
             return f"demoted N{note.number} to the archive as A{note.number}"
         if re.fullmatch(r"A\d+", item):
             raise CommandError(f"{item} is in the archive, the last tier; demote moves memory → notes → archive")
-        if item.startswith(("D/", "H/", "T/", "C/")):
+        if item.startswith(("D/", "H/", "R/", "T/", "C/")):
             raise CommandError(f"{item} is not demoted; demote moves memory → notes → archive, one tier at a time")
         slug = item[2:] if item.startswith("M/") else item
         for folder in self.config.memory:
@@ -785,12 +829,12 @@ class Gf:
 # ---- explain ----------------------------------------------------------------------
 
 EXPLAIN_SHORT = ("commands: search, retrieve, resolve, roadmap, notes (add, mark, upgrades, promote, demote), "
-                 "edit, csv, index, explain; explain <command> for its forms")
+                 "enroll, edit, csv, index, explain; explain <command> for its forms")
 
 EXPLAIN = {
     "search": """search <words> | "a phrase" | ["phrase";"phrase"] [distance <n>] | /regex/[i]  [filters]
   Every word and phrase must match (plurals and near spellings count); up to 8 results by the 1/e cut-off.
-filters: in:docs,notes,talk,code,desk,archive,memory  by:owner|agent  from:YY-MM-DD  to:…  tag:<slug> or [slug]
+filters: in:docs,reports,notes,talk,code,desk,archive,memory  by:owner|agent  from:YY-MM-DD  to:…  tag:<slug> or [slug]
   scope:<text>  kind:<kind>; dates also YYYY-MM-DD, YYYY-MM, today, <n>d.  more: up to 16; full: all, to a file.""",
     "retrieve": """retrieve <ids>                    the records whole (D/<page> is the whole page; T/<session> the talk)
 retrieve <tier> <filters>         records with no words, oldest first (retrieve notes from:26-12-01)""",
@@ -802,6 +846,10 @@ retrieve <tier> <filters>         records with no words, oldest first (retrieve 
 notes mark <ids> keep|upgrade     notes upgrades [by:owner|agent]
 notes promote <note ids> <page>   the notes became that page; their ids and tags now resolve to it (one way)
 notes demote <ids | M/<slug>>     one tier down: memory → notes, note → archive (N12 → A12)""",
+    "enroll": """enroll <path> [tags] [from <session or role>]
+  A Markdown report becomes a source, read where it is and never copied, by section like docs (R/<stem>#<section>),
+  reindexed when it changes; enrolling the path again updates its tags and source. A research or study agent
+  enrols its report with this one call when it finishes (enroll ~/<folder>/STUDY-<topic>.md [study] from <session>).""",
     "edit": """edit open <path>                  answers the revision and the first page
 edit page <offset> [budget]       a bounded read, 1–65536 bytes
 edit find "<text>"                up to 100 matches with context

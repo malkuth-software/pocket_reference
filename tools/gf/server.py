@@ -31,19 +31,22 @@ SKILL_ROOT = f"skill://gf/{SKILL_NAME}"
 MESSAGE_LIMIT = 4 * 1024 * 1024
 
 TOOL_DESCRIPTION = (
-    "Search and look up project knowledge: docs pages, notes, memory, desk hand-ins, past conversations and code, "
+    "Search and look up project knowledge: docs pages, enrolled reports, notes, memory, desk hand-ins, past conversations and code, "
     "by words, phrases, ids, symbols, commits or dates; record and promote notes; edit files by exact text.\n"
     "One line of nested verbs: search [\"window manager\";\"frame shown\"] distance 250 · resolve N12 · roadmap · "
-    "retrieve notes from:26-12-01 · notes add \"…\" from … · edit replace <path> \"old\" \"new\" · explain.")
+    "retrieve notes from:26-12-01 · notes add \"…\" from … · enroll <report.md> [tag] from <session> · "
+    "edit replace <path> \"old\" \"new\" · explain.")
 
-INSTRUCTIONS = """gf holds what this project knows, in three tiers and the pages:
+INSTRUCTIONS = """gf holds what this project knows, in three tiers, the pages and the reports:
 - docs: the documentation pages, by section (D/<page>#<section>);
+- reports: enrolled reports (research, studies, designs), read in place, by section (R/<stem>#<section>);
 - desk: a project desk: README, decisions, hand-ins, handoffs (H/<file>#<section>);
 - memory: Claude's memory entries (M/<slug>);
 - notes: short findings with their source, scope and tags (N<number>), and the archive (A<number>);
 - talk: the user's and the assistant's own words in past sessions (T/<session>.<n>), no tool output;
 - code: the configured checkouts, with C++ declarations for resolve.
 
+gf augments Claude's memory; rulings and working facts stay in memory. Its main use is the docs and the reports.
 Search gf before reading files when the question is what was decided, found, measured or written down: a
 ruling, a past result, why something is the way it is, where a page covers a topic, what a peer reported.
 One gf search costs one call and answers a few ranked paragraphs with ids; open a record whole with
@@ -57,7 +60,9 @@ Results show who and how well it matched, then the content, then where it came f
 The % is how well the text matches the query against the best hit, nothing more: not whether it is true.
 A note from a peer's report says so (from report <session>); it is what they said, not what was checked.
 
-Writes: notes add, mark, promote (notes became a page; one way), demote (memory → notes → archive, one tier),
+A research or study agent enrols its report with one call when it finishes: enroll <path.md> [tags] from <session>.
+
+Writes: enroll, notes add, mark, promote (notes became a page; one way), demote (memory → notes → archive, one tier),
 and edit/csv (exact-text edits with tokens and revisions, saved only on edit save). The skill gf-knowledge
 explains the tiers, the moves and the writing conventions; `explain` lists the grammar."""
 

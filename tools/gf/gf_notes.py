@@ -259,3 +259,29 @@ class Store:
         if note.promoted_to:
             raise NotesError(f"N{number} was promoted to {note.promoted_to}; promotion is one way")
         return note
+
+
+# ---- enrolled reports -------------------------------------------------------------
+# A report (a research or study agent's Markdown file) is read in place and
+# indexed by section, never copied. Which files are enrolled is a third
+# append-only log beside the notes (reports.jsonl), so it outlives the index;
+# enrolling a path again replaces its tags and source.
+
+def enrolled(reports_log: Path | None) -> dict[str, dict]:
+    """path -> {"tags", "from", "by", "when"} of every enrolled report, the
+    last enrolment of a path winning."""
+    out: dict[str, dict] = {}
+    for event in _read(reports_log):
+        if event.get("op") == "enroll" and event.get("path"):
+            out[event["path"]] = {"tags": list(event.get("tags", [])), "from": event.get("from", ""),
+                                  "by": event.get("by", ""), "when": event.get("when", "")}
+    return out
+
+
+def enroll(reports_log: Path, path: Path, tags: list[str], source: str, by: str) -> bool:
+    """Appends one enrolment; answers whether the path was enrolled before."""
+    with _locked(reports_log):
+        before = str(path) in enrolled(reports_log)
+        _append(reports_log, {"op": "enroll", "path": str(path), "tags": sorted(set(tags)), "from": source,
+                              "by": by, "when": now()})
+    return before

@@ -130,6 +130,29 @@ def page_records(path: Path, name: str, tier: str, prefix: str, kind_of, shown: 
 
 # ---- the tiers ------------------------------------------------------------------
 
+def report_names(paths: list[Path]) -> dict[Path, str]:
+    """An enrolled report's name is its file stem (R/<stem>); stems two
+    reports share take their folder too (R/<folder>/<stem>)."""
+    stems: dict[str, int] = {}
+    for path in paths:
+        stems[path.stem] = stems.get(path.stem, 0) + 1
+    return {path: path.stem if stems[path.stem] == 1 else f"{path.parent.name}/{path.stem}" for path in paths}
+
+
+def report_records(path: Path, name: str, entry: dict) -> list[dict]:
+    """A report by section, like a docs page; its tags and source come from
+    its enrolment."""
+    records = page_records(path, name, "reports", "R", lambda p: "report", path.name)
+    who = entry.get("from", "")
+    for record in records:
+        record["tags"] = list(entry.get("tags", []))
+        record["scope"] = ""  # the id already names the report
+        if who:
+            record["source"] = f"{who} · {record['source']}"
+        record["by"] = "owner" if who == "owner" else "agent"
+    return records
+
+
 def docs_files(roots: list[Path]) -> list[tuple[Path, Path]]:
     out = []
     for root in roots:

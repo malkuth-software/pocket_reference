@@ -131,7 +131,7 @@ class GfTestCase(unittest.TestCase):
         return self.gf.run(line)
 
     def ids(self, answer: str) -> list[str]:
-        return re.findall(r"^([NA]\d+|[DHMTC]/\S+) ", answer, re.MULTILINE)
+        return re.findall(r"^([NA]\d+|[DHRMTC]/\S+) ", answer, re.MULTILINE)
 
 
 class CutoffTests(unittest.TestCase):
@@ -387,6 +387,59 @@ class ResolveTests(GfTestCase):
         self.run_gf('notes add "december note"')
         self.assertEqual(self.ids(self.run_gf("retrieve notes from:26-12-01")), ["N1"])
         self.assertIn("no record matches", self.run_gf("retrieve notes to:2020-01-01"))
+
+
+class ReportTests(GfTestCase):
+    """enroll: a Markdown report read in place, by section, in the reports tier."""
+
+    def report(self, name: str, text: str) -> Path:
+        return write(self.fixture.root / "studies" / name, text)
+
+    def test_an_enrolled_report_is_searched_by_section_and_outlives_a_rebuild(self):
+        path = self.report("STUDY-tides.md", "# Tides\n\nA study.\n\n## Neap\n\nThe neap tide is the weakest.\n")
+        control = self.report("STUDY-currents.md", "# Currents\n\nThe neap current is unenrolled.\n")
+        self.assertIn("no record holds", self.run_gf("search neap"))  # nothing is a report before it is enrolled
+        answer = self.run_gf(f"enroll {path} [tides] from study-agent")
+        self.assertTrue(answer.startswith(f"enrolled R/STUDY-tides: 2 sections from {path}"), answer)
+        found = self.ids(self.run_gf("search neap"))
+        self.assertIn("R/STUDY-tides#neap", found)
+        self.assertNotIn("R/STUDY-currents", " ".join(found))  # control: a file beside it, never enrolled
+        self.assertEqual(self.ids(self.run_gf("search neap in:reports")), ["R/STUDY-tides#neap"])
+        self.assertEqual(self.ids(self.run_gf("search neap in:docs")), [])  # control: another tier
+        shown = self.run_gf("search neap tide")
+        self.assertIn("from study-agent · STUDY-tides.md:5 · [tides]", shown)
+        self.assertIn("R/STUDY-tides#neap", self.ids(self.run_gf("search tag:tides")))
+        self.assertIn("The neap tide is the weakest.", self.run_gf("retrieve R/STUDY-tides"))
+        self.run_gf("index rebuild")  # the enrolment list lives beside the notes, not in the index
+        self.assertIn("R/STUDY-tides#neap", self.ids(self.run_gf("search neap")))
+        self.assertTrue((self.fixture.root / "notes/reports.jsonl").is_file())
+        self.assertFalse(any((self.fixture.root / "cache").rglob("STUDY-tides.md")))  # read in place, not copied
+        del control
+
+    def test_enrolling_again_after_an_edit_finds_the_new_text(self):
+        path = self.report("DESIGN-sails.md", "# Sails\n\n## Rig\n\nA gaff rig.\n")
+        self.run_gf(f"enroll {path}")
+        path.write_text("# Sails\n\n## Rig\n\nA lateen rig.\n\n## Reefing\n\nTwo reef points.\n")
+        answer = self.run_gf(f"enroll {path} [sails]")
+        self.assertTrue(answer.startswith(f"updated R/DESIGN-sails: 3 sections from {path} · [sails]"), answer)
+        self.assertIn("R/DESIGN-sails#rig", self.ids(self.run_gf("search lateen")))
+        self.assertIn("R/DESIGN-sails#reefing", self.ids(self.run_gf("search tag:sails")))
+        self.assertIn("no record holds", self.run_gf("search gaff"))  # control: the old text is gone
+        log = (self.fixture.root / "notes/reports.jsonl").read_text().splitlines()
+        self.assertEqual(len(log), 2)  # two enrolments, one report
+        self.assertEqual(self.run_gf("index").count("reports: 3 records from 1 files"), 1)
+
+    def test_a_bad_path_fails_with_its_fix(self):
+        missing = self.fixture.root / "studies/STUDY-absent.md"
+        answer = self.run_gf(f"enroll {missing}")
+        self.assertTrue(answer.startswith(f"error: no file at {missing}: give the report's own path"), answer)
+        text = self.report("notes.txt", "# Not Markdown\n\nplain text\n")
+        answer = self.run_gf(f"enroll {text}")
+        self.assertTrue(answer.startswith(f"error: {text} is not Markdown: enroll takes a .md report"), answer)
+        self.assertIn("error: enroll <path to a .md report>", self.run_gf("enroll"))
+        self.assertFalse((self.fixture.root / "notes/reports.jsonl").exists())  # nothing was enrolled
+        good = self.report("STUDY-ok.md", "# Fine\n\nA report.\n")  # control: a good path enrols
+        self.assertTrue(self.run_gf(f"enroll {good}").startswith("enrolled R/STUDY-ok: 1 section from"))
 
 
 class EditTests(GfTestCase):

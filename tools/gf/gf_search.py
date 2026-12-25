@@ -36,7 +36,7 @@ K1 = 1.2
 PHRASE_BONUS = 1.6
 ONE_OVER_E = math.exp(-1)
 SECRETARY = 8
-TIERS = ("docs", "notes", "talk", "code", "desk", "archive", "memory")
+TIERS = ("docs", "reports", "notes", "talk", "code", "desk", "archive", "memory")
 REGEX_LIMIT = 512
 
 

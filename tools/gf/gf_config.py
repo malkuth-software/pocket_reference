@@ -88,6 +88,7 @@ class Config:
     code_include: list[str] = field(default_factory=lambda: ["*.hpp", "*.h", "*.cpp", "*.py"])
     notes_log: Path | None = None
     archive_log: Path | None = None
+    reports_log: Path | None = None
     roadmap: list[str] = field(default_factory=list)
 
 
@@ -124,10 +125,14 @@ def load(path: Path | None = None) -> Config:
         config.notes_log = expand(notes["log"])
     if "archive" in notes:
         config.archive_log = expand(notes["archive"])
+    if "reports" in notes:
+        config.reports_log = expand(notes["reports"])
+    elif config.notes_log is not None:
+        config.reports_log = config.notes_log.parent / "reports.jsonl"
     config.roadmap = list(table("roadmap").get("pages", []))
     if config.by not in ("owner", "agent"):
         raise ConfigError(f"by is owner or agent, not {config.by!r}")
-    for folder in [config.cache, *(p.parent for p in (config.notes_log, config.archive_log) if p)]:
+    for folder in [config.cache, *(p.parent for p in (config.notes_log, config.archive_log, config.reports_log) if p)]:
         _refuse_inside_a_repository(folder, folder == config.cache)
     return config
 

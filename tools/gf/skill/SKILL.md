@@ -1,6 +1,6 @@
 ---
 name: gf-knowledge
-description: Search and record project knowledge with gf (docs, desk, memory, notes, past talk, code); the tiers, the two moves and how to write a note.
+description: Search and record project knowledge with gf (docs, reports, desk, memory, notes, past talk, code); the tiers, the two moves, enrolling a report and how to write a note.
 ---
 # gf: the project's knowledge, one line at a time
 
@@ -9,11 +9,15 @@ is served by `server.py`, a Python stdio prototype of the tools a GUI.Forms
 program will serve. It takes one line of nested verbs and answers plain text.
 `explain` lists the grammar; [tools.md](tools.md) holds it here.
 
+gf augments Claude's memory; rulings and working facts stay in memory. Its
+main use is looking up the documentation and the reports agents wrote.
+
 ## What it holds
 
 | Tier | Ids | What |
 |---|---|---|
 | docs | `D/<page>#<section>` | the documentation pages, by section; a section's id comes from its heading |
+| reports | `R/<stem>#<section>` | enrolled reports (research, studies, designs), read in place, by section |
 | desk | `H/<file>#<section>` | a project desk: README, decisions, hand-ins, handoffs |
 | memory | `M/<slug>` | Claude's memory entries |
 | notes | `N<number>` | short findings, each with its source, scope and tags |
@@ -58,6 +62,16 @@ copies is one result; its last line names the sessions (`in <session>, <session>
 - **promote** is one way: it records that the named notes became a page. The
   page is written by hand first; promote only records it. Afterwards the notes'
   ids and tags resolve to the page.
+
+## Enrolling a report
+
+A research or study agent enrols its report with one call when it finishes:
+
+    mcp__gf__cli("enroll ~/<folder>/STUDY-<topic>.md [<tag>] from <session>")
+
+The answer is the report's id and its section count. The file stays where it
+is and is reindexed when it changes; enrolling the same path again updates its
+tags and source. `in:reports` searches only reports; every search includes them.
 
 ## Writing a note
 

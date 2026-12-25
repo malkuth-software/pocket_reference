@@ -10,7 +10,7 @@ One SQLite file (standard library sqlite3):
     terms     term -> document frequency, for idf and near spellings
     symbols   C++ declarations by last name
 A transcript that only grew is read from its offset on; any other change
-reindexes that one file. Notes and the archive are replayed whole when
+reindexes that one file; so does a report enrolled again. Notes and the archive are replayed whole when
 either log changes (they are small).
 """
 from __future__ import annotations
@@ -90,6 +90,12 @@ class Index:
             wanted[f"talk:{path}"] = ("talk", path, None)
         for root, path in gf_sources.code_files(config.code, config.code_include):
             wanted[f"code:{path}"] = ("code", path, root)
+        reports = gf_notes.enrolled(config.reports_log)
+        report_names = gf_sources.report_names([Path(item) for item in reports])
+        for item in reports:
+            if not Path(item).is_file():  # gone from disk: its sections leave the index
+                continue
+            wanted[f"reports:{item}"] = ("reports", Path(item), None)
         names = {}
         for tier, prefix in (("docs", "D"), ("desk", "H")):
             by_root: dict[Path, list[Path]] = {}
@@ -113,6 +119,9 @@ class Index:
                 except OSError:
                     continue
                 stamp = f"{status.st_mtime_ns}:{status.st_size}"
+                if tier == "reports":  # a new enrolment (tags, source) or a new name reindexes it too
+                    entry = reports[str(path)]
+                    stamp += ":" + json.dumps([entry["tags"], entry["from"], report_names[path]])
                 old = known.get(key)
                 if old is not None and old[1] == stamp and (tier != "docs" and tier != "desk" or
                                                             self._name_matches(old[0], names.get(path))):
@@ -136,6 +145,8 @@ class Index:
                                                       path.relative_to(root).as_posix())
                 elif tier == "memory":
                     records = gf_sources.memory_record(path)
+                elif tier == "reports":
+                    records = gf_sources.report_records(path, report_names[path], reports[str(path)])
                 else:
                     records, symbols = gf_sources.code_records(root, path)
                     self.db.executemany("INSERT INTO symbols VALUES(?,?,?,?,?,?)",

@@ -35,6 +35,8 @@ include = ["*.hpp", "*.h", "*.cpp", "*.mm", "*.py", "CMakeLists.txt", "*.cmake"]
 # Append-only JSON lines, in a private repository (commit them there yourself).
 log = "<private notes repository>/gf/notes.jsonl"
 archive = "<private notes repository>/gf/archive.jsonl"
+# The enrolled reports (enroll <path>); reports.jsonl beside the notes log when left out.
+reports = "<private notes repository>/gf/reports.jsonl"
 
 [roadmap]
 # Page ids roadmap lists, in order.
