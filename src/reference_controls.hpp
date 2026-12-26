@@ -16,7 +16,9 @@ namespace pocket_reference {
 
 // The three anatomies, static storage.
 [[nodiscard]] std::span<const gui_forms::ControlAnatomy> control_anatomies();
-// Their control declarations text (gui_forms::write_control_declarations).
+// Their control declarations text (gui_forms::write_control_declarations),
+// the page's without the scroll bars' parts, which its package never styles:
+// a declarations file holds at most 32 parts a control.
 [[nodiscard]] std::string control_declarations();
 
 } // namespace pocket_reference

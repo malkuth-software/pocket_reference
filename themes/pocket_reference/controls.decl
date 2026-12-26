@@ -2,15 +2,6 @@
 control reference-page
 part region region
 part viewport region
-part horizontal-decrement-arrow actuator composed-from=button states=hot,pressed
-part horizontal-track track states=hot,pressed
-part horizontal-thumb thumb states=hot,pressed,captured
-part horizontal-increment-arrow actuator composed-from=button states=hot,pressed
-part vertical-decrement-arrow actuator composed-from=button states=hot,pressed
-part vertical-track track states=hot,pressed
-part vertical-thumb thumb states=hot,pressed,captured
-part vertical-increment-arrow actuator composed-from=button states=hot,pressed
-part scroll-corner face
 part focus focus
 part face face
 part paper face
