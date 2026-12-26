@@ -42,7 +42,8 @@ constexpr std::string_view map_hint = "Capitals of the world. Drag or scroll to 
 
 } // namespace
 
-ReferenceBrowser::ReferenceBrowser(Book book, ReferenceWindow &window) : book_(std::move(book)), window_(window) {}
+ReferenceBrowser::ReferenceBrowser(Book book, ReferenceFrame &frame, gf::Window &window, const WindowUse use)
+    : book_(std::move(book)), frame_(frame), window_(window), use_(use) {}
 
 std::shared_ptr<gf::Command> ReferenceBrowser::command(std::string id, std::string label, std::string shortcut) {
     std::shared_ptr<gf::Command> made = std::make_shared<gf::Command>(std::move(id), std::move(label));
@@ -54,6 +55,8 @@ std::shared_ptr<gf::Command> ReferenceBrowser::command(std::string id, std::stri
 }
 
 void ReferenceBrowser::bind_key(gf::Command &bound, std::uint32_t key, gf::Modifier modifiers) {
+    if (use_ != WindowUse::own)
+        return;
     accelerators_.push_back(bound.bind_shortcut(window_, gf::KeyGesture{key, modifiers}));
 }
 
@@ -62,7 +65,7 @@ void ReferenceBrowser::attach(std::string_view start) {
     page_pane_ = PagePane::make();
     page_view_ = (*page_pane_).page_view;
     (*page_view_).set_listener(this);
-    std::shared_ptr<gf::SplitContainer> split = window_.reference_split;
+    std::shared_ptr<gf::SplitContainer> split = frame_.reference_split;
     (*(*split).first_panel()).add_child(contents_);
     (*(*split).second_panel()).add_child(page_pane_);
     map_pane_ = MapPane::make();
@@ -82,9 +85,9 @@ void ReferenceBrowser::attach(std::string_view start) {
 
     gf::on((*(*contents_).contents_tree).selection_changed(), *this, &ReferenceBrowser::on_tree_selection);
     gf::on((*(*contents_).contents_filter).text_changed(), *this, &ReferenceBrowser::on_filter);
-    gf::on((*window_.reference_address).segment_activated(), *this, &ReferenceBrowser::on_crumb);
-    gf::on((*window_.reference_search).search_requested(), *this, &ReferenceBrowser::on_search);
-    gf::on((*window_.reference_address).edit_committed(), *this, &ReferenceBrowser::on_address);
+    gf::on((*frame_.reference_address).segment_activated(), *this, &ReferenceBrowser::on_crumb);
+    gf::on((*frame_.reference_search).search_requested(), *this, &ReferenceBrowser::on_search);
+    gf::on((*frame_.reference_address).edit_committed(), *this, &ReferenceBrowser::on_address);
     gf::on((*(*page_pane_).page_find_text).text_changed(), *this, &ReferenceBrowser::on_find_text);
     gf::on((*(*page_pane_).page_match_case).checked_changed(), *this, &ReferenceBrowser::on_match_case);
     navigate(start, true);
@@ -110,10 +113,10 @@ void ReferenceBrowser::build_menus() {
     bind_key(*find_next, gf::PhysicalKey::f3, gf::Modifier::none);
     bind_key(*find_previous, gf::PhysicalKey::f3, gf::Modifier::shift);
     bind_key(*find_close, gf::PhysicalKey::escape, gf::Modifier::none);
-    (*window_.reference_back).bind(*back);
-    (*window_.reference_forward).bind(*forward);
-    (*window_.reference_home).bind(*home);
-    (*window_.reference_find).bind(*find);
+    (*frame_.reference_back).bind(*back);
+    (*frame_.reference_forward).bind(*forward);
+    (*frame_.reference_home).bind(*home);
+    (*frame_.reference_find).bind(*find);
     (*(*page_pane_).page_find_next).bind(*find_next);
     (*(*page_pane_).page_find_previous).bind(*find_previous);
     (*(*page_pane_).page_find_close).bind(*find_close);
@@ -145,7 +148,7 @@ void ReferenceBrowser::build_menus() {
     help.text = "&Help";
     help.items.push_back(gf::MenuItemSpec{"about", gf::MenuItemKind::command, about, "&About Pocket Reference"});
     menus.push_back(std::move(help));
-    (*window_.reference_menu).set_items(std::move(menus));
+    (*frame_.reference_menu).set_items(std::move(menus));
 }
 
 void ReferenceBrowser::build_status() {
@@ -166,7 +169,7 @@ void ReferenceBrowser::build_status() {
     pack.text = "GUI.Forms " + book_.version() + " · " + book_.commit() + " · " +
                 std::to_string(book_.page_count()) + " pages";
     items.push_back(std::move(pack));
-    (*window_.reference_status).set_items(std::move(items));
+    (*frame_.reference_status).set_items(std::move(items));
 }
 
 void ReferenceBrowser::load_images() {
@@ -183,16 +186,16 @@ void ReferenceBrowser::load_images() {
     static_cast<void>((*tree_images_).add_png("forward", bytes_of(icons::forward_png), 2.0));
     static_cast<void>((*tree_images_).add_png("home", bytes_of(icons::home_png), 2.0));
     static_cast<void>((*tree_images_).add_png("find", bytes_of(icons::find_png), 2.0));
-    (*window_.reference_back).set_image_list(tree_images_);
-    (*window_.reference_back).set_image_key("back");
-    (*window_.reference_forward).set_image_list(tree_images_);
-    (*window_.reference_forward).set_image_key("forward");
-    (*window_.reference_home).set_image_list(tree_images_);
-    (*window_.reference_home).set_image_key("home");
-    (*window_.reference_find).set_image_list(tree_images_);
-    (*window_.reference_find).set_image_key("find");
-    (*window_.reference_home).text_image_relation = gf::TextImageRelation::image_before_text;
-    (*window_.reference_find).text_image_relation = gf::TextImageRelation::image_before_text;
+    (*frame_.reference_back).set_image_list(tree_images_);
+    (*frame_.reference_back).set_image_key("back");
+    (*frame_.reference_forward).set_image_list(tree_images_);
+    (*frame_.reference_forward).set_image_key("forward");
+    (*frame_.reference_home).set_image_list(tree_images_);
+    (*frame_.reference_home).set_image_key("home");
+    (*frame_.reference_find).set_image_list(tree_images_);
+    (*frame_.reference_find).set_image_key("find");
+    (*frame_.reference_home).text_image_relation = gf::TextImageRelation::image_before_text;
+    (*frame_.reference_find).text_image_relation = gf::TextImageRelation::image_before_text;
 }
 
 void ReferenceBrowser::fill_tree() {
@@ -343,9 +346,10 @@ void ReferenceBrowser::show_page(Page page, std::string_view anchor) {
             gf::BreadcrumbSegment{"crumb." + std::to_string(crumb_targets_.size()), crumb.label, crumb.label, true});
         crumb_targets_.push_back(crumb.id);
     }
-    (*window_.reference_address).set_segments(std::move(segments));
-    window_.text = page.title + " - Pocket Reference";
-    (*window_.reference_status).set_item_text("status.source", page.source);
+    (*frame_.reference_address).set_segments(std::move(segments));
+    if (use_ == WindowUse::own)
+        window_.text = page.title + " - Pocket Reference";
+    (*frame_.reference_status).set_item_text("status.source", page.source);
     page_status_ = page.title;
     (*page_view_).set_page(std::move(page));
     if (!anchor.empty())
@@ -381,7 +385,7 @@ void ReferenceBrowser::update_commands() {
 }
 
 void ReferenceBrowser::set_status(std::string_view text) {
-    (*window_.reference_status).set_item_text("status.text", std::string(text));
+    (*frame_.reference_status).set_item_text("status.text", std::string(text));
 }
 
 void ReferenceBrowser::show_map() {
@@ -395,9 +399,10 @@ void ReferenceBrowser::show_map() {
     crumb_targets_.push_back("home");
     segments.push_back(gf::BreadcrumbSegment{"crumb.1", std::string(map_title), std::string(map_title), true});
     crumb_targets_.push_back(std::string(map_target));
-    (*window_.reference_address).set_segments(std::move(segments));
-    window_.text = std::string(map_title) + " - Pocket Reference";
-    (*window_.reference_status).set_item_text("status.source", "stx_map: Natural Earth");
+    (*frame_.reference_address).set_segments(std::move(segments));
+    if (use_ == WindowUse::own)
+        window_.text = std::string(map_title) + " - Pocket Reference";
+    (*frame_.reference_status).set_item_text("status.source", "stx_map: Natural Earth");
     (*(*page_pane_).page_find_bar).visible = false;
     (*page_view_).clear_find();
     (*page_pane_).visible = false;
@@ -501,11 +506,11 @@ void ReferenceBrowser::on_command(const gf::CommandInvocation &invocation) {
     else if (id == "map")
         navigate(map_target, true);
     else if (id == "contents")
-        (*window_.reference_split).set_first_collapsed(!(*window_.reference_split).first_collapsed());
+        (*frame_.reference_split).set_first_collapsed(!(*frame_.reference_split).first_collapsed());
     else if (id == "find-close")
         hide_find();
     else if (id == "search")
-        window_.request_focus(window_.reference_search);
+        window_.request_focus(frame_.reference_search);
     else if (id == "find-next" || id == "find-previous") {
         if (!(*(*page_pane_).page_find_bar).visible.read()) {
             show_find("");

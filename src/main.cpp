@@ -14,6 +14,7 @@
 #include "map/map_view.hpp"
 #include "reference_browser.hpp"
 #include "reference_page.hpp"
+#include "reference_window_form.hpp"  // generated from forms/reference_window.form
 
 #include <gui_forms/capture/offscreen_raster/offscreen_raster.hpp>
 
@@ -155,7 +156,9 @@ int main(int argc, char **argv) {
             std::unique_ptr<pocket_reference::ReferenceWindow> window =
                 std::make_unique<pocket_reference::ReferenceWindow>(application);
             std::unique_ptr<pocket_reference::ReferenceBrowser> browser =
-                std::make_unique<pocket_reference::ReferenceBrowser>(std::move(book), *window);
+                std::make_unique<pocket_reference::ReferenceBrowser>(
+                    std::move(book), *(*window).reference_frame, *window,
+                    pocket_reference::ReferenceBrowser::WindowUse::own);
             (*browser).attach(options.page);
             if (!options.search.empty())
                 (*browser).navigate("search:" + options.search, true);

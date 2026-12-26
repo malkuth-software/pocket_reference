@@ -14,7 +14,19 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # (third_party/gui-forms.lock.json, scripts/fetch-gui-forms.py) built in
 # this tree, or an installed SDK found on CMAKE_PREFIX_PATH.
 set(POCKET_REFERENCE_TOOLKIT_SOURCE_DIR "" CACHE PATH "Pinned GUI.Forms source, built in this tree")
-if(POCKET_REFERENCE_TOOLKIT_SOURCE_DIR)
+# Pocket Reference's content for a program that has GUI.Forms already and
+# shows the reference inside a window of its own (the malkuthsoft.com
+# site's card): the library pocket_reference_content on the host's toolkit,
+# with no executable, tool, test or pack. The host makes the frame and the
+# browser itself (src/reference_browser.hpp, WindowUse::hosted) and compiles
+# the theme package on the windows-professional base.
+option(POCKET_REFERENCE_CONTENT "Only the reference's libraries, for a program that hosts it" OFF)
+if(POCKET_REFERENCE_CONTENT)
+  if(NOT TARGET GUIForms::Application)
+    message(FATAL_ERROR "POCKET_REFERENCE_CONTENT: add Pocket Reference after the host's GUI.Forms")
+  endif()
+  set(pocket_reference_default_docs "")
+elseif(POCKET_REFERENCE_TOOLKIT_SOURCE_DIR)
   set(GUI_FORMS_BUILD_GALLERY OFF CACHE BOOL "" FORCE)
   set(GUI_FORMS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
   set(GUI_FORMS_ENABLE_HARFBUZZ_TEXT ON CACHE BOOL "" FORCE)
@@ -70,13 +82,6 @@ set(POCKET_REFERENCE_DOCS "${pocket_reference_default_docs}" CACHE PATH
 add_library(pocket_reference_coder STATIC pack_coder/lz_coder.cpp pack_coder/sha256.cpp)
 target_compile_features(pocket_reference_coder PUBLIC cxx_std_20)
 
-add_executable(pocket-reference-pack tools/pack_main.cpp)
-target_link_libraries(pocket-reference-pack PRIVATE pocket_reference_coder)
-
-# Renders the stock specimen of each control a page shows a figure of.
-add_executable(pocket-reference-figures tools/figures_main.cpp)
-target_link_libraries(pocket-reference-figures PRIVATE GUIForms::Application)
-
 # The map page (src/map/): the model, the tiles and the two controls, as a
 # library the program and the map tests link.
 add_library(pocket_reference_map STATIC src/map/capitals.cpp src/map/world_map.cpp src/map/map_tiles.cpp
@@ -86,8 +91,39 @@ target_compile_features(pocket_reference_map PUBLIC cxx_std_20)
 target_include_directories(pocket_reference_map PUBLIC src)
 target_link_libraries(pocket_reference_map PUBLIC GUIForms::Application stx_map::stx_map)
 
-set(pocket_reference_sources src/main.cpp src/reference_document.cpp src/reference_page.cpp
-                             src/reference_browser.cpp)
+# The reference: the book, the page, the browser and the forms it shows
+# (the frame, which the program's window holds, and the panes the browser
+# puts in its split). The page pane names the application's own control,
+# ReferencePage; the map pane names MapView.
+add_library(pocket_reference_content STATIC src/reference_document.cpp src/reference_page.cpp
+            src/reference_browser.cpp)
+target_compile_features(pocket_reference_content PUBLIC cxx_std_20)
+target_include_directories(pocket_reference_content PUBLIC src)
+target_link_libraries(pocket_reference_content PUBLIC GUIForms::Application stxlib::algorithms
+                      pocket_reference_coder pocket_reference_map)
+gui_forms_add_form(pocket_reference_content forms/reference_frame.form CLASS ReferenceFrame
+                   NAMESPACE pocket_reference DERIVED)
+gui_forms_add_form(pocket_reference_content forms/contents_pane.form CLASS ContentsPane
+                   NAMESPACE pocket_reference DERIVED)
+gui_forms_add_form(pocket_reference_content forms/page_pane.form CLASS PagePane NAMESPACE pocket_reference
+                   DERIVED TYPES "reference_page,pocket_reference::ReferencePage,scrollable_control,reference_page.hpp")
+gui_forms_add_form(pocket_reference_content forms/map_pane.form CLASS MapPane NAMESPACE pocket_reference
+                   DERIVED TYPES "map_view,pocket_reference::map::MapView,panel,map/map_view.hpp")
+# The generated headers are part of the library's interface (the browser's
+# header includes them).
+target_include_directories(pocket_reference_content PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/gui_forms_forms")
+if(POCKET_REFERENCE_CONTENT)
+  return()
+endif()
+
+add_executable(pocket-reference-pack tools/pack_main.cpp)
+target_link_libraries(pocket-reference-pack PRIVATE pocket_reference_coder)
+
+# Renders the stock specimen of each control a page shows a figure of.
+add_executable(pocket-reference-figures tools/figures_main.cpp)
+target_link_libraries(pocket-reference-figures PRIVATE GUIForms::Application)
+
+set(pocket_reference_sources src/main.cpp)
 if(APPLE)
   add_executable(pocket-reference MACOSX_BUNDLE ${pocket_reference_sources})
   set_target_properties(pocket-reference PROPERTIES
@@ -112,28 +148,19 @@ gui_forms_application_identity(pocket-reference
   NAME "Pocket Reference" ID com.malkuthsoft.pocketreference VERSION ${PROJECT_VERSION}
   VENDOR "Malkuth Software" ICON assets/app-icon.svg
   DESCRIPTION "GUI.Forms API reference" CATEGORIES "Development;Documentation;")
-target_link_libraries(pocket-reference PRIVATE GUIForms::Application stxlib::algorithms pocket_reference_coder
-                      pocket_reference_map)
+target_link_libraries(pocket-reference PRIVATE pocket_reference_content)
 # All the program's C++ allocations come from STXlib's allocator, as in
 # GUI.Forms' own programs; a sanitizer build keeps the toolchain's operator new.
 gui_forms_use_library_allocator(pocket-reference)
 
-# The forms: the window, and the panes the browser puts in its split. The
-# page pane names the application's own control, ReferencePage; the map
-# pane names MapView.
+# The program's window: the frame (pocket_reference_content's form), filling it.
 gui_forms_add_form(pocket-reference forms/reference_window.form CLASS ReferenceWindow NAMESPACE pocket_reference
-                   DERIVED)
-gui_forms_add_form(pocket-reference forms/contents_pane.form CLASS ContentsPane NAMESPACE pocket_reference
-                   DERIVED)
-gui_forms_add_form(pocket-reference forms/page_pane.form CLASS PagePane NAMESPACE pocket_reference DERIVED
-                   TYPES "reference_page,pocket_reference::ReferencePage,scrollable_control,reference_page.hpp")
-gui_forms_add_form(pocket-reference forms/map_pane.form CLASS MapPane NAMESPACE pocket_reference DERIVED
-                   TYPES "map_view,pocket_reference::map::MapView,panel,map/map_view.hpp")
+                   DERIVED TYPES "reference_frame,pocket_reference::ReferenceFrame,panel,reference_frame_form.hpp")
 target_include_directories(pocket-reference PRIVATE src)
 gui_forms_add_theme(pocket-reference themes/pocket_reference FUNCTION pocket_reference_theme
                     NAMESPACE pocket_reference
-                    FORMS forms/reference_window.form forms/contents_pane.form forms/page_pane.form
-                          forms/map_pane.form)
+                    FORMS forms/reference_window.form forms/reference_frame.form forms/contents_pane.form
+                          forms/page_pane.form forms/map_pane.form)
 
 # The map page's tests (tests/): the model without a window, and the view
 # in a window off screen.

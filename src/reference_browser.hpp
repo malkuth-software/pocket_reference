@@ -1,22 +1,30 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #pragma once
-// ReferenceBrowser: Pocket Reference's behaviour over the forms. The window
-// (forms/reference_window.form) holds the menus, the navigation bar, the
+// ReferenceBrowser: Pocket Reference's behaviour over the forms. The frame
+// (forms/reference_frame.form) holds the menus, the navigation bar, the
 // split and the status bar; the contents pane (forms/contents_pane.form) and
 // the page pane (forms/page_pane.form) go into the split's two panels. The
 // browser keeps the history, follows links, filters the contents, searches
 // the pack and runs find in page.
+//
+// The frame is shown by Pocket Reference's own window
+// (forms/reference_window.form), or in place inside another program's
+// window (the malkuthsoft.com site's card). Only its own window takes the
+// page's title and the keyboard shortcuts, which a window binds for all of
+// its controls; in another program's window the buttons and menus do it.
 #include "contents_pane_form.hpp"     // generated from forms/contents_pane.form
 #include "map/map_view.hpp"
 #include "map_pane_form.hpp"          // generated from forms/map_pane.form
 #include "page_pane_form.hpp"         // generated from forms/page_pane.form
 #include "reference_document.hpp"
+#include "reference_frame_form.hpp"   // generated from forms/reference_frame.form
 #include "reference_page.hpp"
-#include "reference_window_form.hpp"  // generated from forms/reference_window.form
 
 #include <gui_forms/component/component/component.hpp>
+#include <gui_forms/window/window.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -28,9 +36,20 @@ class ReferenceBrowser final : public gui_forms::Component,
                                public ReferencePageListener,
                                private map::MapViewListener {
   public:
-    // Takes the book; borrows the window, which outlives the browser's use
-    // of it (the run owns the window; the browser is ended after the run).
-    ReferenceBrowser(Book book, ReferenceWindow &window);
+    // Whose window the frame is shown in.
+    enum class WindowUse : std::uint8_t {
+        // Pocket Reference's own: the browser sets its title to the page's
+        // and binds the shortcuts to it.
+        own,
+        // Another program's: the browser leaves its title and keys alone.
+        hosted,
+    };
+    // Takes the book; borrows the frame and the window it is shown in, both
+    // of which outlive the browser's use of them (the run owns the window;
+    // the browser is ended after the run, or before its host's control
+    // that holds the frame is released). The frame is in the window before
+    // attach().
+    ReferenceBrowser(Book book, ReferenceFrame &frame, gui_forms::Window &window, WindowUse use);
     ReferenceBrowser(const ReferenceBrowser &) = delete;
     ReferenceBrowser &operator=(const ReferenceBrowser &) = delete;
 
@@ -81,7 +100,9 @@ class ReferenceBrowser final : public gui_forms::Component,
     void map_capital_chosen(std::size_t capital) override;
 
     Book book_;
-    ReferenceWindow &window_;
+    ReferenceFrame &frame_;
+    gui_forms::Window &window_;
+    WindowUse use_;
     std::shared_ptr<ContentsPane> contents_;
     std::shared_ptr<PagePane> page_pane_;
     std::shared_ptr<ReferencePage> page_view_;

@@ -1,41 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
-<!-- Pocket Reference's window: the menus, the navigation bar (Back,
-     Forward, the address, Home, Find and the search field), the split that
-     holds the contents and the page, and the status bar. The panes are their
-     own forms (contents_pane.form, page_pane.form), put into the split's
-     panels by the browser (src/reference_browser.cpp). The look is the
-     pocket_reference theme package; behaviour is program code. -->
+<!-- Pocket Reference's window: the frame (reference_frame.form), which
+     holds the menus, the navigation bar, the split and the status bar. -->
 <form xmlns="urn:gui-forms:form:1" id="reference.window"
     text="Pocket Reference"
     client-size="1180 748">
 
-  <panel id="reference.frame" classes="frame" dock="fill">
-    <menu-strip id="reference.menu" dock="top"/>
-    <panel id="reference.navbar" classes="navbar" dock="top"
-        bounds="0 0 1180 38" padding="4 6">
-      <flex-panel id="reference.nav" dock="fill"
-          style="align-items: center; column-gap: 4px">
-        <button id="reference.back" classes="nav-round"
-            accessible-name="Back" tool-tip-text="Back (Alt+Left)"
-            item-style="width: 28px; height: 28px"/>
-        <button id="reference.forward" classes="nav-round"
-            accessible-name="Forward" tool-tip-text="Forward (Alt+Right)"
-            item-style="width: 28px; height: 28px"/>
-        <breadcrumb-trail id="reference.address"
-            accessible-name="Address"
-            item-style="width: 400px; height: 24px; flex-grow: 1"/>
-        <button id="reference.home" classes="nav-tool" text="Home"
-            tool-tip-text="Home (Alt+Home)" item-style="width: 68px; height: 26px"/>
-        <button id="reference.find" classes="nav-tool" text="Find"
-            tool-tip-text="Find in page (Ctrl+F)" item-style="width: 60px; height: 26px"/>
-        <search-field id="reference.search"
-            placeholder-text="Search the reference"
-            accessible-name="Search the reference"
-            item-style="width: 230px; height: 24px"/>
-      </flex-panel>
-    </panel>
-    <status-strip id="reference.status" dock="bottom"/>
-    <split-container id="reference.split" classes="body" dock="fill" padding="4"/>
-  </panel>
+  <reference-frame id="reference.frame" dock="fill"/>
 </form>
