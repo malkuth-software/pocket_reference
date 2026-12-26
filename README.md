@@ -11,7 +11,7 @@ program: its window and panes are forms (`forms/`), its look is a theme
 package (`themes/pocket_reference`), and the page view is a control of its
 own (`src/reference_page.cpp`).
 
-[![CI](https://github.com/malkuth-software/pocket_reference/actions/workflows/ci.yml/badge.svg)](https://github.com/malkuth-software/pocket_reference/actions/workflows/ci.yml) [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey.svg)](LICENSE)
+[![CI](https://github.com/malkuth-software/pocket_reference/actions/workflows/ci.yml/badge.svg)](https://github.com/malkuth-software/pocket_reference/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **[Download](https://github.com/malkuth-software/pocket_reference/releases)** ·
 **[Building](#building)** ·
@@ -60,5 +60,5 @@ and holds the documentation the reference is made from.
 
 ## Licence
 
-PolyForm Noncommercial 1.0.0; see [`LICENSE`](LICENSE). The pack coder in
+MIT; see [`LICENSE`](LICENSE). The pack coder in
 `pack_coder/` is copied from Pocket Library.
