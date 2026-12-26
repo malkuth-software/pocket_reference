@@ -96,7 +96,7 @@ target_link_libraries(pocket_reference_map PUBLIC GUIForms::Application stx_map:
 # puts in its split). The page pane names the application's own control,
 # ReferencePage; the map pane names MapView.
 add_library(pocket_reference_content STATIC src/reference_document.cpp src/reference_page.cpp
-            src/reference_browser.cpp)
+            src/reference_browser.cpp src/reference_controls.cpp)
 target_compile_features(pocket_reference_content PUBLIC cxx_std_20)
 target_include_directories(pocket_reference_content PUBLIC src)
 target_link_libraries(pocket_reference_content PUBLIC GUIForms::Application stxlib::algorithms
@@ -175,6 +175,16 @@ if(POCKET_REFERENCE_TESTS)
   target_link_libraries(pocket-reference-map-view-tests PRIVATE pocket_reference_map)
   gui_forms_use_library_allocator(pocket-reference-map-view-tests)
   add_test(NAME pocket_reference_map_view COMMAND pocket-reference-map-view-tests)
+  # The control declarations a program baking the theme package reads
+  # (themes/pocket_reference/controls.decl) are the program's own types as
+  # they are now: written again and compared, where the program runs.
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME pocket_reference_declarations
+             COMMAND ${CMAKE_COMMAND} "-DPROGRAM=$<TARGET_FILE:pocket-reference>"
+                     "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/themes/pocket_reference/controls.decl"
+                     "-DWRITTEN=${CMAKE_CURRENT_BINARY_DIR}/controls.decl"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/compare_declarations.cmake")
+  endif()
 endif()
 
 # The pack: the page text from the docs, the figures it names, then the

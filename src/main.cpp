@@ -5,14 +5,18 @@
 //   PocketReference --capture <file.png> [--size <w>x<h>] [--scale <s>]
 //                   [--page <id>] [--find <text>] [--filter <text>]
 //                   [--hover <target>] [--search <query>]
+//   PocketReference --declarations <file>
 //
 // Without --pack, the pack beside the program (the bundle's Resources on
 // macOS). --page map opens the world map. --capture draws the window off
-// screen into a PNG and exits.
+// screen into a PNG and exits. --declarations writes the control
+// declarations of Pocket Reference's own types (reference_controls.hpp) and
+// exits.
 #include "pocket_reference_theme.hpp"  // generated from themes/pocket_reference
 #include "map/fan_out.hpp"
 #include "map/map_view.hpp"
 #include "reference_browser.hpp"
+#include "reference_controls.hpp"
 #include "reference_page.hpp"
 #include "reference_window_form.hpp"  // generated from forms/reference_window.form
 
@@ -42,6 +46,7 @@ namespace {
 struct Options final {
     std::filesystem::path pack;
     std::filesystem::path capture;
+    std::filesystem::path declarations;
     std::string page{"home"};
     std::string find;
     std::string filter;
@@ -80,6 +85,8 @@ Options read_options(int argc, char **argv) {
             options.pack = value;
         else if (name == "--capture")
             options.capture = value;
+        else if (name == "--declarations")
+            options.declarations = value;
         else if (name == "--page")
             options.page = value;
         else if (name == "--find")
@@ -134,16 +141,20 @@ int capture(gf::Window &window, const Options &options) {
 int main(int argc, char **argv) {
     try {
         const Options options = read_options(argc, argv);
+        if (!options.declarations.empty()) {
+            std::ofstream output(options.declarations, std::ios::binary | std::ios::trunc);
+            output << pocket_reference::control_declarations();
+            if (!output)
+                throw std::runtime_error("Cannot write " + options.declarations.string() + ".");
+            return 0;
+        }
         pocket_reference::Book book = pocket_reference::Book::open(options.pack);
         // The application first: its theme is the windows-professional base
         // with Pocket Reference's package, which may name the page's parts.
         gf::ApplicationConfig config{};
         config.theme.base = gf::ThemeBase::windows_professional;
         config.theme.packages.push_back(pocket_reference::pocket_reference_theme());
-        const std::array<gf::ControlAnatomy, 3> controls{{pocket_reference::ReferencePage::page_anatomy(),
-                                                          pocket_reference::map::MapView::map_anatomy(),
-                                                          pocket_reference::map::FanOut::fan_anatomy()}};
-        config.theme.controls = std::span<const gf::ControlAnatomy>(controls);
+        config.theme.controls = pocket_reference::control_anatomies();
         gf::ApplicationCreateResult created = gf::Application::create(std::move(config));
         for (const gf::ThemeCompileDiagnostic &finding : created.findings)
             std::cerr << "Pocket Reference theme: " << finding.code << ' ' << finding.file << ':' << finding.line

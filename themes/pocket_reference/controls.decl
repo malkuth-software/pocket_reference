@@ -1,0 +1,96 @@
+# gui-forms control declarations 1
+control reference-page
+part region region
+part viewport region
+part horizontal-decrement-arrow actuator composed-from=button states=hot,pressed
+part horizontal-track track states=hot,pressed
+part horizontal-thumb thumb states=hot,pressed,captured
+part horizontal-increment-arrow actuator composed-from=button states=hot,pressed
+part vertical-decrement-arrow actuator composed-from=button states=hot,pressed
+part vertical-track track states=hot,pressed
+part vertical-thumb thumb states=hot,pressed,captured
+part vertical-increment-arrow actuator composed-from=button states=hot,pressed
+part scroll-corner face
+part focus focus
+part face face
+part paper face
+part heading label
+part heading-rule face
+part section-rule face
+part text label
+part code-text label
+part code-span face
+part link label states=hot,pressed
+part signature face
+part signature-bar face
+part code-block face
+part keyword label
+part type label
+part function label
+part string label
+part number label
+part comment label
+part directive label
+part table-header face
+part table-cell face
+part find-match face
+part find-current face
+part preview face
+part caption label
+part card face states=hot
+part purpose label
+publish normal
+publish pressed
+publish captured
+publish enabled
+publish disabled
+publish focused
+publish focus-visible
+control map-view
+part region region
+part viewport region
+part horizontal-decrement-arrow actuator composed-from=button states=hot,pressed
+part horizontal-track track states=hot,pressed
+part horizontal-thumb thumb states=hot,pressed,captured
+part horizontal-increment-arrow actuator composed-from=button states=hot,pressed
+part vertical-decrement-arrow actuator composed-from=button states=hot,pressed
+part vertical-track track states=hot,pressed
+part vertical-thumb thumb states=hot,pressed,captured
+part vertical-increment-arrow actuator composed-from=button states=hot,pressed
+part scroll-corner face
+part focus focus
+part face face
+part edge edge
+part ocean face
+publish normal
+publish pressed
+publish captured
+publish enabled
+publish disabled
+publish focused
+publish focus-visible
+control fan-out
+part region region
+part viewport region
+part horizontal-decrement-arrow actuator composed-from=button states=hot,pressed
+part horizontal-track track states=hot,pressed
+part horizontal-thumb thumb states=hot,pressed,captured
+part horizontal-increment-arrow actuator composed-from=button states=hot,pressed
+part vertical-decrement-arrow actuator composed-from=button states=hot,pressed
+part vertical-track track states=hot,pressed
+part vertical-thumb thumb states=hot,pressed,captured
+part vertical-increment-arrow actuator composed-from=button states=hot,pressed
+part scroll-corner face
+part focus focus
+part face face
+part edge edge
+part card face states=hot
+part card-title label
+part card-text label
+publish normal
+publish pressed
+publish captured
+publish enabled
+publish disabled
+publish focused
+publish focus-visible
