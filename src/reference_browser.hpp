@@ -82,6 +82,10 @@ class ReferenceBrowser final : public gui_forms::Component, public ReferencePage
     // The tree's rows as shown, and the page each opens (rows repeat pages:
     // a control is under its category, its topics and the A to Z list).
     std::vector<std::string> row_pages_;
+    // Which contents rows the tree holds now (fill_tree), by the row's
+    // index in the book's contents: a filter leaves some out, and only a
+    // row the tree holds can be selected or opened.
+    std::vector<bool> row_shown_;
     std::vector<std::string> crumb_targets_;
     std::string filter_;
     std::vector<std::string> history_;

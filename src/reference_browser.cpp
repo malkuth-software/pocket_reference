@@ -203,6 +203,7 @@ void ReferenceBrowser::fill_tree() {
     }
     std::vector<gf::TreeViewItem> items;
     row_pages_.clear();
+    row_shown_ = shown;
     for (std::size_t index = 0U; index < rows.size(); ++index) {
         if (!shown[index])
             continue;
@@ -228,6 +229,12 @@ void ReferenceBrowser::select_in_tree(std::string_view page_id) {
     for (std::size_t index = 0U; index < rows.size(); ++index) {
         if (rows[index].id != page_id)
             continue;
+        // A row the filter left out is not in the tree (a page may have
+        // another row the filter shows); with none shown nothing is
+        // selected, until the filter shows one again (on_filter selects
+        // anew).
+        if (index >= row_shown_.size() || !row_shown_[index])
+            continue;
         const std::string row_id = "row." + std::to_string(index);
         // Open every row above it, so it can show.
         std::vector<std::size_t> path;
@@ -238,6 +245,8 @@ void ReferenceBrowser::select_in_tree(std::string_view page_id) {
         }
         while (!path.empty() && rows[path.back()].depth >= rows[index].depth)
             path.pop_back();
+        // A shown row's path is shown with it (fill_tree), so every row
+        // opened here is in the tree.
         selecting_ = true;
         for (const std::size_t above : path)
             (*(*contents_).contents_tree).set_expanded("row." + std::to_string(above), true);
