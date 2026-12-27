@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // MapCamera: where the map view looks. One record holds the view's size,
 // the world point at its centre and its scale (view units per world); every

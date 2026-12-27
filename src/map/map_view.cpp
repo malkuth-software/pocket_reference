@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #include "map/map_view.hpp"
 
 #include <gui_forms/engine/part_painting/part_painting.hpp>

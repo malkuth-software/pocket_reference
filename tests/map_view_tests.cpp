@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 // The map view in a window off screen, stepped by hand (external frames).
 //
 // The checks hunt three classes:

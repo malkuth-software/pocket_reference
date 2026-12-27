@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# SPDX-License-Identifier: MIT
 # The test pocket_reference_declarations: the program writes its control
 # declarations (--declarations) and they must be the committed ones,
 # themes/pocket_reference/controls.decl, which a program baking the theme

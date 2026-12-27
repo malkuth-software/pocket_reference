@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 // The map's model without a window: the camera, the tiles and the cut.
 //
 // Each check sweeps a family of inputs, so a mistake in a class of cases

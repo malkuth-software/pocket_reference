@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- SPDX-License-Identifier: MIT -->
 <!-- Pocket Reference's window: the frame (reference_frame.form), which
      holds the menus, the navigation bar, the split and the status bar. -->
 <form xmlns="urn:gui-forms:form:1" id="reference.window"

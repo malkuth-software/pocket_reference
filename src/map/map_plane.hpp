@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // The map page's plane geometry and its numbers, without GUI.Forms, so the
 // model (world_map, capitals, clusters, fan_geometry, map_camera) is tested

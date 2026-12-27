@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // Pocket Reference's own control types, which its theme package
 // (themes/pocket_reference) names: the page, the map and the map's fan-out.

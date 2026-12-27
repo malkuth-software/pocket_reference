@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // FanOut: the fan-out, its own control over the map. When a cluster is
 // clicked the map opens it with the cluster's places as cards; the cards

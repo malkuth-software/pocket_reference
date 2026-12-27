@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // Clustering by zoom. The places are merged once, at load, into a tree:
 // each step joins the two nearest centroids (world units). At a scale the

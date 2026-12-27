@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // MapTiles: the world map's lines as GUI.Forms shared paths, made once when
 // the map loads and never again. Each level of detail is cut into a square

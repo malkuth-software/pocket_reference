@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // The fan's dial geometry, without drawing or input, so that its rules are
 // tested on their own. FanOut (fan_out.hpp) holds one FanGeometry while

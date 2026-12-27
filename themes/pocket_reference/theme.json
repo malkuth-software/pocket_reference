@@ -3,5 +3,5 @@
   "name": "pocket-reference",
   "version": "0.1.0",
   "engine": ">=0.3",
-  "sheet": {"path": "pocket_reference.theme.css", "sha256": "6ce882e587851f89b3c20290910a6ec032e57d2b648669374ec19f5d9e89bb92"}
+  "sheet": {"path": "pocket_reference.theme.css", "sha256": "f1894ac00be75ab7f6022946bcee0cc40bb7d412ee5c719ab16f0f19d40641b0"}
 }

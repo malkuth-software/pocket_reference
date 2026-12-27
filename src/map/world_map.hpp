@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // The world map: stx_map's built-in file decoded once (land, lakes and the
 // Natural Earth default borders), its coarser levels derived at load with

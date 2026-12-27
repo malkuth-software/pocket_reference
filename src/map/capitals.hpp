@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // The capitals the map page shows: the seat of government of each United
 // Nations member state and of the Holy See, by the United Nations

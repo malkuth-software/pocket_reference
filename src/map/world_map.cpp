@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #include "map/world_map.hpp"
 
 #include <stx_map/levels.hpp>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // MapView: Pocket Reference's map page, a GUI.Forms control over stx_map.
 // It draws the built-in world map (land, lakes and Natural Earth's default

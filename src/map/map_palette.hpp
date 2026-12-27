@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// SPDX-License-Identifier: MIT
 #pragma once
 // The map's cartography: the colours of the land, lakes, borders,
 // graticule, the regions' markers, the clusters and the fan's dial. They
