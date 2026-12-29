@@ -31,7 +31,7 @@ SKILL_ROOT = f"skill://gf/{SKILL_NAME}"
 MESSAGE_LIMIT = 4 * 1024 * 1024
 
 TOOL_DESCRIPTION = (
-    "Search and look up project knowledge: docs pages, enrolled reports, notes, memory, desk hand-ins, past conversations and code, "
+    "Search and look up project knowledge: docs pages, enrolled reports, notes, memory, desk hand-ins and code, "
     "by words, phrases, ids, symbols, commits or dates; record and promote notes; edit files by exact text.\n"
     "One line of nested verbs: search [\"window manager\";\"frame shown\"] distance 250 · resolve N12 · roadmap · "
     "retrieve notes from:26-12-01 · notes add \"…\" from … · enroll <report.md> [tag] from <session> · "
@@ -43,7 +43,6 @@ INSTRUCTIONS = """gf holds what this project knows, in three tiers, the pages an
 - desk: a project desk: README, decisions, hand-ins, handoffs (H/<file>#<section>);
 - memory: Claude's memory entries (M/<slug>);
 - notes: short findings with their source, scope and tags (N<number>), and the archive (A<number>);
-- talk: the user's and the assistant's own words in past sessions (T/<session>.<n>), no tool output;
 - code: the configured checkouts, with C++ declarations for resolve.
 
 gf augments Claude's memory; rulings and working facts stay in memory. Its main use is the docs and the reports.

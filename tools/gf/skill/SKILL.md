@@ -1,6 +1,6 @@
 ---
 name: gf-knowledge
-description: Search and record project knowledge with gf (docs, reports, desk, memory, notes, past talk, code); the tiers, the two moves, enrolling a report and how to write a note.
+description: Search and record project knowledge with gf (docs, reports, desk, memory, notes, code); the tiers, the two moves, enrolling a report and how to write a note.
 ---
 # gf: the project's knowledge, one line at a time
 
@@ -22,7 +22,6 @@ main use is looking up the documentation and the reports agents wrote.
 | memory | `M/<slug>` | Claude's memory entries |
 | notes | `N<number>` | short findings, each with its source, scope and tags |
 | archive | `A<number>` | demoted notes; a demoted note keeps its number |
-| talk | `T/<session>.<n>` | the user's and the assistant's own words in past sessions; no tool output |
 | code | `C/<repo>/<path>:<line>` | the configured checkouts, and their C++ declarations |
 
 ## When to search it first

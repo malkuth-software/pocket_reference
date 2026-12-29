@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """What gf reads, and how each source becomes records (tools/gf).
 
-Tiers (the `in:` filter): docs, desk, memory, talk, code, notes, archive.
+Tiers (the `in:` filter): docs, desk, memory, code, notes, archive.
 Pages, desk files, memory and code are read in place; nothing is copied
 into a repository. A record is a dict:
 
@@ -13,7 +13,6 @@ Ids (DESIGN-knowledge-server.md, "One ID for everything enrolled"):
     desk section  H/<file>#<anchor>
     memory entry  M/<slug>
     note          N<number>;  archive  A<number>
-    talk          T/<session>.<n>
     code chunk    C/<repo>/<path>:<line>
 <page> and <file> are the file's stem when no other file of that source has
 it, else its path without the extension.
@@ -22,8 +21,6 @@ from __future__ import annotations
 
 import datetime as _dt
 import fnmatch
-import glob
-import json
 import os
 import re
 import subprocess
@@ -31,13 +28,8 @@ from pathlib import Path
 
 import gf_text
 
-TALK_CHUNK = 2000          # characters of one talk record
 CODE_CHUNK = 60            # lines of one code record
 FILE_LIMIT = 4 * 1024 * 1024  # a page, desk file or source file read whole
-TALK_TAGS = re.compile(
-    r"<(system-reminder|local-command-stdout|local-command-stderr|local-command-caveat|task-notification|"
-    r"command-name|command-message|command-args|bash-input|bash-stdout|bash-stderr)\b[^>]*>.*?</\1>", re.S)
-
 
 def day_of(seconds: float) -> str:
     return _dt.datetime.fromtimestamp(seconds, _dt.timezone.utc).strftime("%Y-%m-%d")
@@ -225,64 +217,6 @@ def memory_record(path: Path) -> list[dict]:
              "title": fields.get("description", fields.get("name", slug)), "text": body.strip(), "path": str(path),
              "line": 1, "source": f"memory {path.name}", "scope": "", "tags": tags, "mark": "", "by": "agent",
              "day": day_of(stamp), "names": slug}]
-
-
-def talk_files(patterns: list[str]) -> list[Path]:
-    out = []
-    for pattern in patterns:
-        out.extend(Path(p) for p in sorted(glob.glob(pattern)) if p.endswith(".jsonl"))
-    return out
-
-
-def talk_records(path: Path, offset: int, sequence: int) -> tuple[list[dict], int, int]:
-    """The user's and the assistant's own words from a transcript, from byte
-    offset on, never tool input or output, never injected reminders or
-    compaction summaries. Answers (records, new offset, new sequence); only
-    whole lines are consumed."""
-    session = path.stem[:8]
-    records = []
-    with path.open("rb") as handle:
-        handle.seek(offset)
-        while True:
-            line = handle.readline()
-            if not line or not line.endswith(b"\n"):
-                break
-            offset += len(line)
-            # A cheap look before parsing: most lines are tool traffic or bookkeeping.
-            if b'"user"' not in line and b'"assistant"' not in line:
-                continue
-            if b'"text"' not in line and not re.search(rb'"content":\s*"', line):
-                continue
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            role = event.get("type")
-            if role not in ("user", "assistant") or event.get("isMeta") or event.get("isCompactSummary"):
-                continue
-            if role == "user" and event.get("turnOrigin") != "human":
-                continue
-            content = (event.get("message") or {}).get("content")
-            if isinstance(content, str):
-                text = content
-            elif isinstance(content, list):
-                text = "\n".join(part.get("text", "") for part in content
-                                 if isinstance(part, dict) and part.get("type") == "text")
-            else:
-                continue
-            text = TALK_TAGS.sub("", text).strip()
-            if not text:
-                continue
-            stamp = str(event.get("timestamp", ""))
-            by = "owner" if role == "user" else "agent"
-            for piece in chunks(text, TALK_CHUNK):
-                sequence += 1
-                first = piece.strip().splitlines()[0] if piece.strip() else ""
-                records.append({"rid": f"T/{session}.{sequence}", "tier": "talk", "kind": "message",
-                                "title": first[:90], "text": piece, "path": str(path), "line": 0,
-                                "source": f"talk {session} {stamp[:16].replace('T', ' ')} {by}", "scope": session,
-                                "tags": [], "mark": "", "by": by, "day": stamp[:10], "names": ""})
-    return records, offset, sequence
 
 
 def chunks(text: str, limit: int) -> list[str]:

@@ -86,8 +86,6 @@ class Index:
             wanted[f"desk:{path}"] = ("desk", path, root)
         for root, path in gf_sources.memory_files(config.memory):
             wanted[f"memory:{path}"] = ("memory", path, root)
-        for path in gf_sources.talk_files(config.talk):
-            wanted[f"talk:{path}"] = ("talk", path, None)
         for root, path in gf_sources.code_files(config.code, config.code_include):
             wanted[f"code:{path}"] = ("code", path, root)
         reports = gf_notes.enrolled(config.reports_log)
@@ -127,9 +125,6 @@ class Index:
                                                             self._name_matches(old[0], names.get(path))):
                     continue
                 changed += 1
-                if tier == "talk":
-                    self._talk(key, path, stamp, old, status.st_size)
-                    continue
                 if old is not None:
                     self._drop_source(old[0])
                     source = old[0]
@@ -165,20 +160,6 @@ class Index:
     def _name_matches(self, source: int, name: str | None) -> bool:
         row = self.db.execute("SELECT names FROM docs WHERE source=? LIMIT 1", (source,)).fetchone()
         return row is None or name is None or row[0] == name.replace("/", " ")
-
-    def _talk(self, key: str, path: Path, stamp: str, old, size: int) -> None:
-        if old is not None and size >= old[2]:
-            source, offset, sequence = old[0], old[2], old[3]
-        else:
-            if old is not None:
-                self._drop_source(old[0])
-                self.db.execute("DELETE FROM sources WHERE n=?", (old[0],))
-            source = self.db.execute("INSERT INTO sources(key, tier, stamp) VALUES(?,?,?)",
-                                     (key, "talk", stamp)).lastrowid
-            offset, sequence = 0, 0
-        records, offset, sequence = gf_sources.talk_records(path, offset, sequence)
-        self._insert(source, records)
-        self.db.execute("UPDATE sources SET stamp=?, offset=?, sequence=? WHERE n=?", (stamp, offset, sequence, source))
 
     def _notes(self) -> int:
         config = self.config

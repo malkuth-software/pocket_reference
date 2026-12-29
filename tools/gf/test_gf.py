@@ -38,7 +38,7 @@ def write(path: Path, text: str | bytes) -> Path:
 
 
 class Fixture:
-    """A complete set of sources: docs, desk, memory, talk, a git checkout,
+    """A complete set of sources: docs, desk, memory, a git checkout,
     notes logs, and the sources file naming them."""
 
     def __init__(self, root: Path):
@@ -68,19 +68,6 @@ class Fixture:
                                              "metadata:\n  type: feedback\n---\nCompile on the M4 workstation, "
                                              "never the laptop. See [[one-build]].\n")
         write(root / "memory/MEMORY.md", "- [Use the M4](use-the-m4.md) — compile there\n- [Other](other.md) — x\n")
-        events = [
-            {"type": "user", "turnOrigin": "human", "timestamp": "2026-12-01T10:00:00Z",
-             "message": {"role": "user", "content": "the owner asks about the zebracrossing"}},
-            {"type": "assistant", "timestamp": "2026-12-03T10:00:05Z",
-             "message": {"role": "assistant", "content": [
-                 {"type": "text", "text": "the agent answers about the zebracrossing"},
-                 {"type": "tool_use", "name": "Bash", "input": {"command": "echo toolinputword"}}]}},
-            {"type": "user", "timestamp": "2026-12-03T10:00:06Z",
-             "message": {"role": "user", "content": [{"type": "tool_result", "content": "tooloutputword"}]}},
-            {"type": "user", "isMeta": True, "timestamp": "2026-12-03T10:00:07Z",
-             "message": {"role": "user", "content": "metareminderword"}},
-        ]
-        write(root / "talk/abcdef1234.jsonl", "".join(json.dumps(event) + "\n" for event in events))
         repository = root / "repo"
         write(repository / "include/help_index.hpp", "namespace gui_forms {\nclass HelpIndex final {\npublic:\n"
                                                      "    void search(int limit);\n};\n}\n")
@@ -101,8 +88,6 @@ class Fixture:
             include = ["*.md", "queue/*.md"]
             [memory]
             paths = ["{root / 'memory'}"]
-            [talk]
-            paths = ["{root / 'talk'}/*.jsonl"]
             [code]
             checkouts = ["{repository}"]
             include = ["*.hpp", "*.cpp"]
@@ -197,10 +182,6 @@ class SearchTests(GfTestCase):
         cases = [
             ("search compositor in:desk", "H/claude__paint-test-host#window-loop", "D/the-window-loop#presented-frames"),
             ("search compositor in:code", "C/repo/src/frame.cpp:1", "H/claude__paint-test-host#window-loop"),
-            ("search zebracrossing by:owner", "T/abcdef12.1", "T/abcdef12.2"),
-            ("search zebracrossing by:agent", "T/abcdef12.2", "T/abcdef12.1"),
-            ("search zebracrossing from:26-12-02", "T/abcdef12.2", "T/abcdef12.1"),
-            ("search zebracrossing to:2026-12-01", "T/abcdef12.1", "T/abcdef12.2"),
             ("search compositor kind:queue", "H/claude__paint-test-host#window-loop", "D/the-window-loop#presented-frames"),
             ("search compositor scope:paint-test", "H/claude__paint-test-host#window-loop",
              "D/the-window-loop#presented-frames"),
@@ -216,49 +197,19 @@ class SearchTests(GfTestCase):
         self.assertEqual(found, ["N1"])
         self.assertIn("error: in: is one of", self.run_gf("search compositor in:nowhere"))
 
-    def test_talk_holds_words_not_tool_output(self):
-        self.assertIn("T/abcdef12.2", self.ids(self.run_gf("search agent answers")))
-        for word in ("toolinputword", "tooloutputword", "metareminderword"):
-            self.assertIn("no record holds", self.run_gf(f"search {word}"))
-
-    def test_forked_sessions_give_one_result_per_message(self):
-        # Two forks carry copies of the parent's history (same role, moment and text) and
-        # one message of their own each; one fork says the parent's words again, later.
-        parent = (self.fixture.root / "talk/abcdef1234.jsonl").read_text()
-        for name, own in (("fork0001aa", "the first fork talks of a quince"),
-                          ("fork0002bb", "the second fork talks of a quince")):
-            write(self.fixture.root / f"talk/{name}.jsonl", parent + json.dumps(
-                {"type": "user", "turnOrigin": "human", "timestamp": "2026-12-05T10:00:00Z",
-                 "message": {"role": "user", "content": own}}) + "\n")
-        with (self.fixture.root / "talk/fork0002bb.jsonl").open("a") as handle:
-            handle.write(json.dumps({"type": "user", "turnOrigin": "human", "timestamp": "2026-12-06T09:00:00Z",
-                                     "message": {"role": "user",
-                                                 "content": "the owner asks about the zebracrossing"}}) + "\n")
-        answer = self.run_gf("search zebracrossing")
-        found = self.ids(answer)
-        # The owner's question and the agent's answer once each, plus the later repeat: a
-        # different moment is a different message (the control).
-        self.assertEqual(len(found), 3, answer)
-        self.assertEqual(len(set(found)), 3, answer)
-        self.assertIn("in abcdef12, fork0001, +1", answer)
-        self.assertEqual(answer.count("in abcdef12, fork0001, +1"), 2, answer)
-        # Each fork's own message is its own result.
-        self.assertEqual(len(self.ids(self.run_gf("search quince fork"))), 2)
-        # retrieve lists one record per message too.
-        listed = self.run_gf("retrieve talk by:owner")
-        heads = [line for line in listed.splitlines() if re.match(r"T/\S+ the owner asks about the zebra", line)]
-        self.assertEqual(len(heads), 2, listed)
-
     def test_the_index_is_rebuilt_when_a_source_changes(self):
         self.assertIn("no record holds", self.run_gf("search marmalade"))
         page = self.fixture.root / "docs/user/the-window-loop.md"
         page.write_text(page.read_text() + "\n## Breakfast\n\nMarmalade on toast.\n")
         self.assertIn("D/the-window-loop#breakfast", self.ids(self.run_gf("search marmalade")))
-        talk = self.fixture.root / "talk/abcdef1234.jsonl"
-        with talk.open("a") as handle:  # a transcript that grew is read from where it stopped
-            handle.write(json.dumps({"type": "user", "turnOrigin": "human", "timestamp": "2026-12-04T00:00:00Z",
-                                     "message": {"role": "user", "content": "a quince arrives"}}) + "\n")
-        self.assertEqual(self.ids(self.run_gf("search quince")), ["T/abcdef12.3"])
+    def test_conversations_are_never_a_source(self):
+        # Owner, 2026-12-29: gf indexes project knowledge, never past conversations.
+        refused = write(self.fixture.root / "talk.toml", self.fixture.config_path.read_text()
+                        + '[talk]\npaths = ["/nowhere/*.jsonl"]\n')
+        with self.assertRaises(gf_config.ConfigError):
+            gf_config.load(refused)
+        gf_config.load(self.fixture.config_path)  # control: the same sources without [talk] load
+        self.assertIn("error: in: is one of", self.run_gf("search compositor in:talk"))
 
     def test_the_cache_is_never_in_a_repository(self):
         text = self.fixture.config_path.read_text().replace(str(self.fixture.root / "cache"),
@@ -359,7 +310,6 @@ class ResolveTests(GfTestCase):
             "resolve D/user/the-window-loop": "D/the-window-loop#the-window-loop The window loop",
             "resolve H/claude__paint-test-host#window-loop": "H/claude__paint-test-host#window-loop Window loop",
             "resolve M/use-the-m4": "M/use-the-m4 compile on the M4 workstation",
-            "resolve T/abcdef12.1": "T/abcdef12.1 the owner asks about the zebracrossing",
             "resolve C/repo/include/help_index.hpp:1": "C/repo/include/help_index.hpp:1",
             "resolve [some-tag]": "N1 a findable note",
             "resolve include/help_index.hpp:4": ">     void search(int limit);",

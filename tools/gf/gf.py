@@ -344,7 +344,7 @@ class Gf:
         parts = []
         if doc["origin"]:
             parts.append(f"from {gf_text.plain(doc['origin'])}")
-        if doc["scope"] and doc["tier"] not in ("talk",):
+        if doc["scope"]:
             parts.append(f"scope {gf_text.plain(doc['scope'])}")
         if doc["tags"]:
             parts.append(" ".join(f"[{tag}]" for tag in doc["tags"].split()))
@@ -352,10 +352,6 @@ class Gf:
             parts.append("derived from " + doc["promoted"])
         if doc["mark"]:
             parts.append(doc["mark"])
-        sessions = [session for session in doc.get("sessions") or [] if session]
-        if len(sessions) > 1:
-            shown = sorted(sessions)
-            parts.append("in " + ", ".join(shown[:2]) + (f", +{len(shown) - 2}" if len(shown) > 2 else ""))
         return " · ".join(parts)
 
     # ---- ids ----------------------------------------------------------------------
@@ -432,8 +428,7 @@ class Gf:
             query.filters.setdefault("in", []).extend(tiers)
         where, arguments = gf_search.filter_sql(query.filters)
         limit = 2000 if full else 60 if more else 20
-        # Forked sessions repeat their parent's messages: fetched generously, then one per message.
-        rows = gf_search.collapse(self.index.select(where, arguments, order="day, n", limit=4 * limit + 1))
+        rows = self.index.select(where, arguments, order="day, n", limit=limit + 1)
         if not rows:
             return "no record matches " + " ".join(t.raw for t in words)
         shown = rows[:limit]
@@ -834,9 +829,9 @@ EXPLAIN_SHORT = ("commands: search, retrieve, resolve, roadmap, notes (add, mark
 EXPLAIN = {
     "search": """search <words> | "a phrase" | ["phrase";"phrase"] [distance <n>] | /regex/[i]  [filters]
   Every word and phrase must match (plurals and near spellings count); up to 8 results by the 1/e cut-off.
-filters: in:docs,reports,notes,talk,code,desk,archive,memory  by:owner|agent  from:YY-MM-DD  to:…  tag:<slug> or [slug]
+filters: in:docs,reports,notes,code,desk,archive,memory  by:owner|agent  from:YY-MM-DD  to:…  tag:<slug> or [slug]
   scope:<text>  kind:<kind>; dates also YYYY-MM-DD, YYYY-MM, today, <n>d.  more: up to 16; full: all, to a file.""",
-    "retrieve": """retrieve <ids>                    the records whole (D/<page> is the whole page; T/<session> the talk)
+    "retrieve": """retrieve <ids>                    the records whole (D/<page> is the whole page)
 retrieve <tier> <filters>         records with no words, oldest first (retrieve notes from:26-12-01)""",
     "resolve": """resolve <id> | <path>:<line> | <C++ symbol> | [tag] | <git hash> | "exact text"
   Exact lookup, no ranking: an id (an alias of a promoted note names its page), a file place, a declaration, …""",

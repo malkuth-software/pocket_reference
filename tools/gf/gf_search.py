@@ -36,7 +36,7 @@ K1 = 1.2
 PHRASE_BONUS = 1.6
 ONE_OVER_E = math.exp(-1)
 SECRETARY = 8
-TIERS = ("docs", "reports", "notes", "talk", "code", "desk", "archive", "memory")
+TIERS = ("docs", "reports", "notes", "code", "desk", "archive", "memory")
 REGEX_LIMIT = 512
 
 
@@ -297,43 +297,7 @@ def search(index, query: Query, plurals: list[str], ceiling: int = 8, everything
                 score += PHRASE_BONUS
         hits.append(Hit(doc=doc, score=score, spans=[span for spans in lists for span in spans]))
     hits.sort(key=lambda hit: (-hit.score, hit.doc["day"] or "", hit.doc["rid"]))
-    return _cut(collapse_hits(hits), ceiling, everything, corrections)
-
-
-def talk_key(doc: dict):
-    """What makes two talk records one message: a forked session carries a copy of its
-    parent's history, so the same role, moment and text appear once per fork. The
-    moment is the origin without its session ("talk <session> <time> <by>")."""
-    if doc.get("tier") != "talk":
-        return None
-    origin = (doc.get("origin") or "").split()
-    return doc.get("by"), " ".join(origin[2:]) if len(origin) > 2 else doc.get("origin"), doc.get("text")
-
-
-def collapse(docs: list[dict]) -> list[dict]:
-    """One record per distinct message, in the order given (the first copy stands for
-    the rest); a talk record seen in several sessions lists them in doc["sessions"]."""
-    kept: list[dict] = []
-    first: dict = {}
-    for doc in docs:
-        key = talk_key(doc)
-        if key is None:
-            kept.append(doc)
-            continue
-        if key in first:
-            sessions = first[key]["sessions"]
-            if doc.get("scope") not in sessions:
-                sessions.append(doc.get("scope"))
-            continue
-        doc["sessions"] = [doc.get("scope")]
-        first[key] = doc
-        kept.append(doc)
-    return kept
-
-
-def collapse_hits(hits: list[Hit]) -> list[Hit]:
-    kept = {id(doc) for doc in collapse([hit.doc for hit in hits])}
-    return [hit for hit in hits if id(hit.doc) in kept]
+    return _cut(hits, ceiling, everything, corrections)
 
 
 def _meta(index, candidates: set[int], where: str, arguments: list) -> dict[int, dict]:
@@ -401,4 +365,4 @@ def regex_search(index, query: Query, ceiling: int, everything: bool) -> Answer:
             score = (K1 + 1) * count / (K1 + count) * (FIELD_WEIGHTS[0] if spans[0][0] < len(doc["title"] or "") else 1)
             hits.append(Hit(doc=doc, score=score, spans=spans))
     hits.sort(key=lambda hit: (-hit.score, hit.doc["day"] or "", hit.doc["rid"]))
-    return _cut(collapse_hits(hits), ceiling, everything, [])
+    return _cut(hits, ceiling, everything, [])

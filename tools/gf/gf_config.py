@@ -83,7 +83,6 @@ class Config:
     desk: list[Path] = field(default_factory=list)
     desk_include: list[str] = field(default_factory=lambda: ["*.md", "queue/*.md", "handoffs/*.md"])
     memory: list[Path] = field(default_factory=list)
-    talk: list[str] = field(default_factory=list)
     code: list[Path] = field(default_factory=list)
     code_include: list[str] = field(default_factory=lambda: ["*.hpp", "*.h", "*.cpp", "*.py"])
     notes_log: Path | None = None
@@ -117,7 +116,8 @@ def load(path: Path | None = None) -> Config:
     config.desk = paths("desk")
     config.desk_include = list(table("desk").get("include", config.desk_include))
     config.memory = paths("memory")
-    config.talk = [os.path.expandvars(os.path.expanduser(item)) for item in table("talk").get("paths", [])]
+    if "talk" in data:  # owner, 2026-12-29: gf never indexes conversations
+        raise ConfigError(f"{path}: [talk] is not a gf source: gf indexes project knowledge, never past conversations")
     config.code = paths("code", "checkouts")
     config.code_include = list(table("code").get("include", config.code_include))
     notes = table("notes")
